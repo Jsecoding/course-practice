@@ -4,7 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * TODO(E 临时骨架): 团队项目启动类由 E 统一维护，合并前请替换或确认本类。
+ * 企业人事管理系统启动类（由 E 统一维护）。
  */
 @SpringBootApplication
 public class DemoApplication {
