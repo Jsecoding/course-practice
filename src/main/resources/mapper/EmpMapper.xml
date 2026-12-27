@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo.mapper.EmpMapper">
+
+    <resultMap id="EmpResultMap" type="com.example.demo.entity.Emp">
+        <id property="empno" column="empno"/>
+        <result property="ename" column="ename"/>
+        <result property="job" column="job"/>
+        <result property="mgr" column="mgr"/>
+        <result property="hiredate" column="hiredate"/>
+        <result property="sal" column="sal"/>
+        <result property="comm" column="comm"/>
+        <result property="deptno" column="deptno"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="dname" column="dname"/>
+        <result property="mgrName" column="mgr_name"/>
+    </resultMap>
+
+    <!-- 查询员工时统一联表：部门名来自 dept，上级姓名来自 emp 自连接 -->
+    <sql id="empSelectColumns">
+        SELECT e.empno,
+               e.ename,
+               e.job,
+               e.mgr,
+               e.hiredate,
+               e.sal,
+               e.comm,
+               e.deptno,
+               e.create_time,
+               e.update_time,
+               d.dname AS dname,
+               m.ename AS mgr_name
+        FROM emp e
+        LEFT JOIN dept d ON d.deptno = e.deptno
+        LEFT JOIN emp m ON m.empno = e.mgr
+    </sql>
+
+    <!-- 分页与计数共用的动态查询条件 -->
+    <sql id="empQueryWhere">
+        <where>
+            <if test="q.ename != null and q.ename != ''">
+                AND e.ename LIKE CONCAT('%', #{q.ename}, '%')
+            </if>
+            <if test="q.job != null and q.job != ''">
+                AND e.job LIKE CONCAT('%', #{q.job}, '%')
+            </if>
+            <if test="q.deptno != null">
+                AND e.deptno = #{q.deptno}
+            </if>
+            <if test="q.minSal != null">
+                AND e.sal &gt;= #{q.minSal}
+            </if>
+            <if test="q.maxSal != null">
+                AND e.sal &lt;= #{q.maxSal}
+            </if>
+        </where>
+    </sql>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM emp e
+        <include refid="empQueryWhere"/>
+    </select>
+
+    <select id="selectPage" resultMap="EmpResultMap">
+        <include refid="empSelectColumns"/>
+        <include refid="empQueryWhere"/>
+        ORDER BY e.empno
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectById" resultMap="EmpResultMap">
+        <include refid="empSelectColumns"/>
+        WHERE e.empno = #{empno}
+    </select>
+
+    <select id="selectOptions" resultType="com.example.demo.dto.EmpOption">
+        SELECT e.empno,
+               e.ename,
+               e.job,
+               e.deptno,
+               d.dname AS dname
+        FROM emp e
+        LEFT JOIN dept d ON d.deptno = e.deptno
+        ORDER BY e.empno
+    </select>
+
+    <select id="selectMaxEmpno" resultType="int">
+        SELECT COALESCE(MAX(empno), 0)
+        FROM emp
+    </select>
+
+    <select id="countChildren" resultType="int">
+        SELECT COUNT(*)
+        FROM emp
+        WHERE mgr = #{empno}
+    </select>
+
+    <insert id="insert" parameterType="com.example.demo.entity.Emp">
+        INSERT INTO emp (empno, ename, job, mgr, hiredate, sal, comm, deptno, create_time, update_time)
+        VALUES (#{empno},
+                #{ename},
+                #{job},
+                #{mgr,jdbcType=INTEGER},
+                #{hiredate},
+                #{sal,jdbcType=DECIMAL},
+                #{comm,jdbcType=DECIMAL},
+                #{deptno},
+                NOW(),
+                NOW())
+    </insert>
+
+    <update id="update" parameterType="com.example.demo.entity.Emp">
+        UPDATE emp
+        SET ename = #{ename},
+            job = #{job},
+            mgr = #{mgr,jdbcType=INTEGER},
+            hiredate = #{hiredate},
+            sal = #{sal,jdbcType=DECIMAL},
+            comm = #{comm,jdbcType=DECIMAL},
+            deptno = #{deptno},
+            update_time = NOW()
+        WHERE empno = #{empno}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM emp
+        WHERE empno = #{empno}
+    </delete>
+
+    <delete id="deleteBatch">
+        DELETE FROM emp
+        WHERE empno IN
+        <foreach collection="empnos" item="empno" open="(" separator="," close=")">
+            #{empno}
+        </foreach>
+    </delete>
+
+</mapper>
