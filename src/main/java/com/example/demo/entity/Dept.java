@@ -1,15 +1,17 @@
 package com.example.demo.entity;
 
 /**
- * 部门实体（临时桩）。
+ * 部门实体。
  *
- * TODO(C 临时桩): 正式实体由 C 负责，合并前替换。
+ * deptno 为部门编号（主键），dname 为部门名称，loc 为办公城市；
+ * empCount 只用于部门列表返回人数，不是数据库表字段。
  */
 public class Dept {
 
     private Integer deptno;
     private String dname;
     private String loc;
+    private Integer empCount;
 
     public Integer getDeptno() {
         return deptno;
@@ -33,5 +35,13 @@ public class Dept {
 
     public void setLoc(String loc) {
         this.loc = loc;
+    }
+
+    public Integer getEmpCount() {
+        return empCount;
+    }
+
+    public void setEmpCount(Integer empCount) {
+        this.empCount = empCount;
     }
 }
