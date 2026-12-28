@@ -46,7 +46,7 @@ feature/*     各成员开发分支
 - 完整 OpenAPI 文档（17 个接口）和 E 模块文档；
 - 保留并完善 `.gitignore`。
 
-> 本地验证结果：`mvn -B clean test` 共 67 个测试通过；使用正式 `sql/empdb.sql` 启动 MySQL 8.4 和应用，完成 37 项接口检查、11 项 jsdom 页面冒烟、17 项 Firefox 无头浏览器端到端检查；启停脚本实际执行通过。详细记录见 [docs/测试指南.md](docs/测试指南.md)。
+> 本地验证结果：`mvn -B clean test` 共 67 个测试通过；使用正式 `sql/empdb.sql` 启动 MySQL 8.4 和应用，完成 37 项接口检查、11 项 jsdom 页面冒烟、17 项 Firefox 无头浏览器端到端检查；启停脚本实际执行通过；PR #9 的 GitHub Actions `Maven 单元测试` 也已运行通过。详细记录见 [docs/测试指南.md](docs/测试指南.md)。
 
 ## 3. 技术栈
 
@@ -278,6 +278,8 @@ mvn -B clean test
 测试使用 Mockito 替代 Mapper 或 MockMvc，不依赖 MySQL。本地还使用正式 `sql/empdb.sql` 做了接口联调、jsdom 页面冒烟和 Firefox 无头浏览器 E2E，结果记录在 [docs/测试指南.md](docs/测试指南.md)。
 
 CI 文件为 `.github/workflows/ci.yml`，在 push/PR 到 `main`、`develop` 以及手动触发时执行 `mvn -B clean test`，并上传 `target/surefire-reports/`。
+
+PR #9 的 GitHub Actions 运行结果已通过（67 个单元测试），可在 PR 页面或 Actions Artifacts 查看 `surefire-reports`。
 
 ## 8. 文档索引
 

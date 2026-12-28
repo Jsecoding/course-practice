@@ -587,7 +587,7 @@ F 的 `sql/empdb.sql` 已合并，容器首次创建数据卷时会自动执行�
 3. 执行 `mvn -B clean test`；
 4. 无论成功失败，使用 `actions/upload-artifact@v4` 上传 `target/surefire-reports/`。
 
-CI 配置随本分支提交；具体运行结果以 GitHub Actions 的实际记录为准，文档不把未运行过的 CI 写成已通过。
+PR #9 的 GitHub Actions `Maven 单元测试` 已实际运行通过（67 个测试），运行记录见 <https://github.com/Jsecoding/course-practice/actions/runs/52321232639>。
 
 ### 8.2 本地测试留痕
 
@@ -757,7 +757,7 @@ Service 的 `batchDelete` 使用 `@Transactional`，并且先检查所有工号�
 
 ### 问题 10：CI 现在通过了吗？
 
-`mvn -B clean test` 本地 67 个测试通过。CI 配置已经提交，最终结果以 GitHub Actions 的实际运行记录为准；文档没有把未运行的 CI 写成已通过。
+`mvn -B clean test` 本地 67 个测试通过，PR #9 的 GitHub Actions `Maven 单元测试` 也已实际运行通过；两边的结果一致，Artifacts 中可下载 Surefire 报告。
 
 ### 问题 11：为什么改了 pom.xml 的 artifactId？
 
@@ -781,6 +781,5 @@ E 的要求和部署脚本需要明确的 jar 名称，我把 artifactId 设为 
 
 ### 后续事项
 
-- 提交 PR 后确认 GitHub Actions 的 67 个单元测试实际运行结果；
 - 如有新接口或字段变更，同步更新 `docs/API.md`、`docs/openapi.json` 和 `docs/测试指南.md`；
 - 在答辩环境再次执行一次登录、员工、部门、统计页面的人工回归。
