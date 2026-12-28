@@ -2,7 +2,7 @@
 
 > 维护人：B　评审人：C。  
 > 本文件只说明员工管理模块的接口；E 的统一接口文档 `docs/API.md` 合并时，可将本文作为 B 模块来源。  
-> 当前状态（2026-12-28）：B 的员工模块代码已随 PR #1 合并到 `develop`，`feature/employee` 已同步到 `develop`（`27b597a`）；A/C 的正式实现已替换 B 早期的临时桩；全量单元测试 59 个通过（其中 `EmpServiceTest` 32 个）。F 的 `sql/empdb.sql` 尚未提供，**数据库接口验收尚未执行**，相关结果不写成已通过。
+> 当前状态（2026-12-28 晚）：B 的员工模块代码已随 PR #1 合并到 `develop`；本次把 `origin/develop`（`0186c92`，已含 F 的 `sql/empdb.sql` 与 D 的统计模块）合并回 `feature/employee`（本地合并提交 `8fe33d9`）。合并后全量单元测试 67 个通过（其中 `EmpServiceTest` 32 个）。已在本机 MySQL 9.6.0 上用 F 的 `sql/empdb.sql` 初始化 4 个部门、14 名员工的种子数据并执行 B 的数据库接口验收，T01–T29 共 29 条全部通过，详见 `docs/测试用例/B-员工管理.md`。目标环境 MySQL 8.4 的容器与浏览器整体验收仍由 E 统筹，结果【待补充】；本文件没有把本地 MySQL 9.6.0 的结果写成 8.4 已验证。
 
 ## 1. 公共约定
 
@@ -197,8 +197,8 @@
 ## 11. 当前实现说明
 
 - 接口实现文件：`src/main/java/com/example/demo/controller/EmpController.java`、`service/EmpService.java`、`mapper/EmpMapper.java`、`mapper/EmpMapper.xml`。
-- 依赖 A 的 `Result`、`BusinessException`、`GlobalExceptionHandler`、`AuthInterceptor`（均已合并为正式实现）；依赖 C 的 `DeptMapper.selectByDeptno`（正式实现，签名 `Dept selectByDeptno(@Param("deptno") Integer deptno)`）；依赖 F 的 `emp`/`dept` 表及初始数据（尚未提供）。
+- 依赖 A 的 `Result`、`BusinessException`、`GlobalExceptionHandler`、`AuthInterceptor`（均已合并为正式实现）；依赖 C 的 `DeptMapper.selectByDeptno`（正式实现，签名 `Dept selectByDeptno(@Param("deptno") Integer deptno)`）；依赖 F 的 `emp`/`dept` 表及初始数据（`sql/empdb.sql` 已合并，已完成本地联调）。
 - B 分支早期为保证独立编译而临时创建的 `Result`、异常处理、`Dept`/`DeptMapper`、最小启动骨架与配置，已分别由 A/C/E 的正式实现替换；当前 B 模块不再包含这些临时桩，详见个人功能文档第二节。
 - 异常响应行为以 A 的 `GlobalExceptionHandler` 为准：业务失败与参数校验失败均为 HTTP 200 + `code=1`，未登录为 HTTP 401，未处理系统异常为 HTTP 500 + `code=500`（见第 1 节）。
 - 分页响应结构（`PageResult` 的字段 `list`、`total`、`pageNum`、`pageSize`）、下拉选项字段（`empno`、`ename`、`job`、`deptno`、`dname`）、`sal`/`comm` 不强制必填，已按上述约定实现，并由 E 的前端适配；如后续团队约定调整，以最终代码为准并同步修改本文件和测试用例。
-- 数据库联调尚未执行：F 的 `sql/empdb.sql` 未合并，仓库中暂无 `sql/` 目录；本文件中的种子数据结论来自项目总文档的验收口径，不是本地实测结果。
+- 数据库联调已完成（2026-12-28 晚，本机 MySQL Server 9.6.0）：按 F 的 `sql/empdb.sql` 初始化后实测默认分页 14 条、部门 30 为 6 人、部门 40 为 0 人、薪资 10000–16000 元返回吴磊与高强等结果，T01–T29 共 29 条用例全部通过；目标版本 MySQL 8.4 容器验收仍待 E 统筹，未写成已通过。本次接口代码没有改动。
