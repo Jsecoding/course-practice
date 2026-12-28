@@ -12,7 +12,8 @@
 | 编译环境 | JDK 21.0.13.1、Maven 3.9.11、`java.version=17` | 编译目标 Java 17，Spring Boot 4.0.11、MyBatis 4.0.1 |
 | 分层与职责 | 阅读生成后的实际代码并运行测试 | Controller 只接请求、调用 Service、包装 `Result`；Service 只调用 Mapper；Mapper/XML 只含两个 SELECT；没有修改 B/C/E/A/F 的源码 |
 | SQL 静态核对 | 检查 `StatMapper.xml` | 只有 `selectOverview`、`selectDeptStats`；有 `LEFT JOIN`、`COUNT(e.empno)`、`ROUND`、`GROUP BY`、`ORDER BY`；空部门薪资未用 `IFNULL/COALESCE` 补零 |
-| 本地真实接口自测 | 启动构建的 jar，通过真实 HTTP 调用 | TC-01～TC-05、TC-07～TC-09 的本地临时库通过；TC-06 无效 token 通过；页面/正式数据库/远程 CI 见第 5 节未完成项 |
+| 本地真实接口自测 | 启动构建的 jar，通过真实 HTTP 调用 | TC-01～TC-05、TC-07～TC-09 的本地临时库通过；TC-06 无效 token 通过；页面/正式数据库见第 5 节未完成项 |
+| 远程 CI | GitHub Actions，PR #6 | `Maven 单元测试` 实际运行通过（2026-12-28，约 21 秒）；[运行记录](https://github.com/Jsecoding/course-practice/actions/runs/52231053575/job/161518744280) |
 
 ### 1.1 D 的自动化测试覆盖
 
@@ -127,9 +128,8 @@ HTTP 200，实际 `data` 原始响应（为阅读换行，字段顺序与原响�
 | 正式 `sql/empdb.sql` 和真实种子数据验收 | F 的数据库脚本尚未合并到 `develop`；本地只用了未入库的临时表和数据 | F 的脚本及数据库环境就绪后重跑 TC-01～TC-09，保留正式数据的结果 |
 | 统计页面“—”显示、卡片/分布/薪资表 | E 的统计页当前仍为占位，D 不修改 E 的前端 | E 接入 `/api/stat/overview`、`/api/stat/dept` 后做页面回归，核对 `null` 显示为“—” |
 | 退出登录后旧 token 失效 | 本轮仅验证无效 token 的 401；未单独走 logout 后旧 token 请求 | 联合 A 执行一次 `POST /api/auth/logout` 后用旧 token 调两个统计接口，预期 HTTP 401【待补充】 |
-| 远程 CI 的 Actions 结果 | 以 push/PR 后的真实 Actions 日志为准 | PR 触发后查看 `mvn -B clean test` 与 surefire 制品结果【待补充】 |
 | 正式 MySQL 8.4 环境 | 本次本机临时实例为 8.0.46 | 正式环境就绪后复跑；SQL 未使用特定于 8.4 的新特性 |
 
 ## 6. 结论
 
-本轮实际完成的是：D 模块 Controller/Service 的两层自动化测试（8 个）以及基于自建临时 MySQL 的端到端接口自测（TC-01～TC-05、TC-07～TC-09 及 TC-06 的无效 token 子用例）。结论限定在 D 的后端实现和该临时环境；没有把 F 正式脚本、E 页面或远程 CI 未完成的内容写成已通过。
+本轮实际完成的是：D 模块 Controller/Service 的两层自动化测试（8 个）、基于自建临时 MySQL 的端到端接口自测（TC-01～TC-05、TC-07～TC-09 及 TC-06 的无效 token 子用例），以及 PR #6 的 GitHub Actions `Maven 单元测试`。结论限定在 D 的后端实现和该临时环境；没有把 F 正式脚本或 E 页面未完成的内容写成已通过。
