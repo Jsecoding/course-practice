@@ -1,0 +1,48 @@
+# Maven 构建产物
+target/
+pom.xml.versionsBackup
+
+# Java 编译产物
+*.class
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code
+.vscode/
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 日志与运行文件
+logs/
+*.log
+app.pid
+
+# 环境变量与密钥
+.env
+.env.*
+*.pem
+*.key
+
+# 本地数据库文件
+*.db
+*.sqlite
+
+# 临时文件
+*.tmp
+*.swp
+*~
+
+# 前端依赖（如后续使用 Node 工具）
+node_modules/
+dist/

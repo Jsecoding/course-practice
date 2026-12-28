@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企业人事管理系统</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="app">
+<div class="app-layout">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-mark" aria-hidden="true">HR</span>
+            <div>
+                <strong>企业人事</strong>
+                <span>管理系统</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="主导航">
+            <button class="nav-item is-active" type="button" data-view="emp" aria-current="page">
+                <span class="nav-icon" aria-hidden="true">👥</span>
+                <span>员工管理</span>
+            </button>
+            <button class="nav-item" type="button" data-view="dept">
+                <span class="nav-icon" aria-hidden="true">🏢</span>
+                <span>部门管理</span>
+                <span class="nav-badge">待接入</span>
+            </button>
+            <button class="nav-item" type="button" data-view="stat">
+                <span class="nav-icon" aria-hidden="true">📊</span>
+                <span>数据统计</span>
+                <span class="nav-badge">待接入</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span>E · 前端与工程保障</span>
+            <small>原生 HTML / CSS / JavaScript</small>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div>
+                <p class="topbar-title" id="viewTitle">员工管理</p>
+                <p class="topbar-subtitle" id="viewSubtitle">查询、新增、编辑、删除与批量删除员工</p>
+            </div>
+            <div class="topbar-right">
+                <span class="user-chip" id="currentUserName">未登录</span>
+                <a class="btn btn-small btn-ghost" id="loginLink" href="index.html">登录</a>
+                <button class="btn btn-small btn-ghost" id="logoutBtn" type="button" hidden>退出登录</button>
+            </div>
+        </header>
+
+        <div id="previewBanner" class="banner" hidden>
+            <strong>当前为预览模式：</strong>
+            登录认证接口由 A 负责，尚未合并；员工接口在本地无鉴权状态下可直接访问。
+            <a href="index.html">前往登录页</a>
+        </div>
+
+        <main class="content">
+            <section id="view-emp" class="view" aria-labelledby="empTitle">
+                <div class="view-head">
+                    <div>
+                        <h2 id="empTitle">员工列表</h2>
+                        <p class="muted">支持姓名、岗位、部门和薪资区间筛选，数据来自 B 模块的 `/api/emp/page`。</p>
+                    </div>
+                    <button id="addEmployeeBtn" class="btn btn-primary" type="button">＋ 新增员工</button>
+                </div>
+
+                <form id="empFilterForm" class="filter-card" novalidate>
+                    <label class="field">
+                        <span>姓名</span>
+                        <input id="filterEname" type="text" maxlength="20" placeholder="支持模糊查询">
+                    </label>
+                    <label class="field">
+                        <span>岗位</span>
+                        <input id="filterJob" type="text" maxlength="20" placeholder="支持模糊查询">
+                    </label>
+                    <label class="field">
+                        <span>部门</span>
+                        <select id="filterDeptno">
+                            <option value="">全部部门</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>最低工资（元）</span>
+                        <input id="filterMinSal" type="number" min="0" step="0.01" placeholder="例如 6000">
+                    </label>
+                    <label class="field">
+                        <span>最高工资（元）</span>
+                        <input id="filterMaxSal" type="number" min="0" step="0.01" placeholder="例如 20000">
+                    </label>
+                    <div class="filter-actions">
+                        <button class="btn btn-primary" type="submit">查询</button>
+                        <button id="resetFilterBtn" class="btn btn-ghost" type="button">重置</button>
+                    </div>
+                </form>
+
+                <div class="table-card">
+                    <div class="table-toolbar">
+                        <span class="muted" id="empTotal">共 0 条</span>
+                        <button id="batchDeleteBtn" class="btn btn-danger btn-small" type="button" disabled>
+                            批量删除
+                        </button>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th class="col-check">
+                                    <input id="checkAll" type="checkbox" aria-label="全选本页">
+                                </th>
+                                <th>工号</th>
+                                <th>姓名</th>
+                                <th>岗位</th>
+                                <th>部门</th>
+                                <th>上级</th>
+                                <th>入职日期</th>
+                                <th class="num">工资（元）</th>
+                                <th class="num">奖金（元）</th>
+                                <th class="actions-col">操作</th>
+                            </tr>
+                            </thead>
+                            <tbody id="empTableBody">
+                            <tr>
+                                <td colspan="10" class="empty-cell">正在加载员工数据…</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pagination-bar">
+                        <div class="page-size">
+                            <label for="pageSizeSelect">每页</label>
+                            <select id="pageSizeSelect">
+                                <option value="8">8 条</option>
+                                <option value="16">16 条</option>
+                                <option value="32">32 条</option>
+                                <option value="64">64 条</option>
+                            </select>
+                        </div>
+                        <div class="pagination" id="pagination"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="view-dept" class="view" hidden aria-labelledby="deptTitle">
+                <div class="placeholder-card">
+                    <div class="placeholder-icon" aria-hidden="true">🏢</div>
+                    <h2 id="deptTitle">部门管理</h2>
+                    <p>
+                        部门列表、部门卡片以及新增、编辑、删除功能由 C 模块提供接口。
+                        当前 develop 分支只合并了员工管理模块，因此这里暂留空位。
+                    </p>
+                    <p class="muted">预留接口：<code>GET /api/dept/list</code>、<code>POST /api/dept/add</code>、
+                        <code>POST /api/dept/update</code>、<code>POST /api/dept/delete/{deptno}</code></p>
+                </div>
+            </section>
+
+            <section id="view-stat" class="view" hidden aria-labelledby="statTitle">
+                <div class="placeholder-card">
+                    <div class="placeholder-icon" aria-hidden="true">📊</div>
+                    <h2 id="statTitle">数据统计</h2>
+                    <p>
+                        人员总览、部门人员分布和部门薪资对比由 D 模块提供接口。
+                        当前 develop 分支只合并了员工管理模块，因此这里暂留空位。
+                    </p>
+                    <p class="muted">预留接口：<code>GET /api/stat/overview</code>、<code>GET /api/stat/dept</code></p>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div class="modal-overlay" id="empModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="empModalTitle">
+        <div class="modal-head">
+            <h3 id="empModalTitle">新增员工</h3>
+            <button class="icon-btn" id="empModalClose" type="button" aria-label="关闭">×</button>
+        </div>
+        <form id="empForm" novalidate>
+            <div class="modal-body modal-form-grid">
+                <label class="field">
+                    <span>工号</span>
+                    <input id="empEmpno" type="number" min="1" step="1" placeholder="留空自动生成">
+                    <small class="field-hint" id="empEmpnoHint">新增时可留空，系统按当前最大工号 + 1 生成。</small>
+                </label>
+                <label class="field">
+                    <span>姓名 <em>*</em></span>
+                    <input id="empEname" type="text" maxlength="20" placeholder="请输入姓名" required>
+                </label>
+                <label class="field">
+                    <span>岗位 <em>*</em></span>
+                    <input id="empJob" type="text" maxlength="20" placeholder="例如 文员、经理" required>
+                </label>
+                <label class="field">
+                    <span>部门 <em>*</em></span>
+                    <select id="empDeptno" required>
+                        <option value="">请选择部门</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>上级</span>
+                    <select id="empMgr">
+                        <option value="">无上级</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>入职日期 <em>*</em></span>
+                    <input id="empHiredate" type="date" required>
+                </label>
+                <label class="field">
+                    <span>工资（元）</span>
+                    <input id="empSal" type="number" min="0" step="0.01" placeholder="例如 8000.00">
+                </label>
+                <label class="field">
+                    <span>奖金（元）</span>
+                    <input id="empComm" type="number" min="0" step="0.01" placeholder="例如 1000.00">
+                </label>
+                <p id="empFormError" class="form-error form-grid-full" role="alert" hidden></p>
+            </div>
+            <div class="modal-foot">
+                <button class="btn btn-ghost" id="empCancelBtn" type="button">取消</button>
+                <button class="btn btn-primary" id="empSubmitBtn" type="submit">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal" hidden>
+    <div class="modal modal-small" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle"
+         aria-describedby="confirmMessage">
+        <div class="modal-head">
+            <h3 id="confirmTitle">确认操作</h3>
+            <button class="icon-btn" id="confirmClose" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body">
+            <p id="confirmMessage"></p>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-ghost" id="confirmCancelBtn" type="button">取消</button>
+            <button class="btn btn-danger" id="confirmOkBtn" type="button">确认</button>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

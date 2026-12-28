@@ -1,0 +1,573 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "企业人事管理系统 API",
+    "version": "0.0.1",
+    "description": "当前 develop 分支只合并了 B（员工管理）模块，因此本文档只包含 /api/emp 下的 7 个接口。登录认证（A）、部门管理（C）、数据统计（D）与健康检查（A）接口尚未合并，合并后再补充。"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "本地开发环境"
+    }
+  ],
+  "tags": [
+    {
+      "name": "员工管理",
+      "description": "B 模块：/api/emp"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/emp/page": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "分页和多条件查询",
+        "description": "请求体可以为空或为 {}。姓名、岗位使用 LIKE 模糊匹配，部门和薪资区间为精确条件；查询结果通过 LEFT JOIN 带出部门名称和上级姓名。",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "分页结果；count 等于总记录数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageResultEmp"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    },
+    "/api/emp/options": {
+      "get": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "员工下拉选项",
+        "responses": {
+          "200": {
+            "description": "按工号升序的员工选项",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEmpList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    },
+    "/api/emp/{empno}": {
+      "get": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "员工详情",
+        "parameters": [
+          {
+            "name": "empno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "工号"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "员工详情；不存在时返回业务错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEmp"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    },
+    "/api/emp/add": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "新增员工",
+        "description": "empno 为空时自动生成；校验部门存在、上级存在且不能是本人、工号唯一。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新增成功，data 为新增后的员工详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEmp"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    },
+    "/api/emp/update": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "修改员工",
+        "description": "empno 必填且必须存在；不修改主键；mgr、sal、comm 传空时按空值更新，页面应提交完整表单。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "修改成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    },
+    "/api/emp/delete/{empno}": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "删除员工",
+        "parameters": [
+          {
+            "name": "empno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "工号"
+          }
+        ],
+        "description": "员工不存在或仍有直接下属时拒绝删除。",
+        "responses": {
+          "200": {
+            "description": "删除成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    },
+    "/api/emp/batchDelete": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "summary": "批量删除员工",
+        "description": "任意一条不存在或有直接下属时整批失败；Service 使用事务保证原子性。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "批量删除成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录（A 的鉴权拦截器合并后生效）"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "token",
+        "description": "当前分支尚未合并 A 的鉴权拦截器；合并后需在请求头携带 Authorization: Bearer <token>。"
+      }
+    },
+    "schemas": {
+      "Emp": {
+        "type": "object",
+        "properties": {
+          "empno": {
+            "type": "integer",
+            "example": 7369
+          },
+          "ename": {
+            "type": "string",
+            "example": "张三"
+          },
+          "job": {
+            "type": "string",
+            "example": "文员"
+          },
+          "mgr": {
+            "type": "integer",
+            "nullable": true,
+            "example": 7566
+          },
+          "hiredate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-01-15"
+          },
+          "sal": {
+            "type": "number",
+            "example": 8000.0
+          },
+          "comm": {
+            "type": "number",
+            "nullable": true,
+            "example": 1000.0
+          },
+          "deptno": {
+            "type": "integer",
+            "example": 10
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-15 10:00:00"
+          },
+          "updateTime": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-01-15 10:00:00"
+          },
+          "dname": {
+            "type": "string",
+            "example": "财务部"
+          },
+          "mgrName": {
+            "type": "string",
+            "nullable": true,
+            "example": "李强"
+          }
+        }
+      },
+      "EmpQuery": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "type": "integer",
+            "default": 1,
+            "minimum": 1,
+            "description": "页码，小于 1 时按 1 处理"
+          },
+          "pageSize": {
+            "type": "integer",
+            "default": 8,
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数，最大 100"
+          },
+          "ename": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "姓名模糊查询"
+          },
+          "job": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "岗位模糊查询"
+          },
+          "deptno": {
+            "type": "integer",
+            "description": "部门编号精确查询"
+          },
+          "minSal": {
+            "type": "number",
+            "description": "最低工资（含），单位元"
+          },
+          "maxSal": {
+            "type": "number",
+            "description": "最高工资（含），单位元"
+          }
+        }
+      },
+      "EmpSaveRequest": {
+        "type": "object",
+        "required": [
+          "ename",
+          "job",
+          "hiredate",
+          "deptno"
+        ],
+        "properties": {
+          "empno": {
+            "type": "integer",
+            "description": "新增时可空，自动取当前最大工号 + 1；修改时必填且不允许换主键"
+          },
+          "ename": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "姓名，必填"
+          },
+          "job": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "岗位，必填"
+          },
+          "mgr": {
+            "type": "integer",
+            "nullable": true,
+            "description": "上级工号，可空；填写时必须存在且不能是本人"
+          },
+          "hiredate": {
+            "type": "string",
+            "format": "date",
+            "description": "入职日期，必填"
+          },
+          "sal": {
+            "type": "number",
+            "minimum": 0,
+            "description": "工资，单位元；最多 5 位整数、2 位小数"
+          },
+          "comm": {
+            "type": "number",
+            "minimum": 0,
+            "description": "奖金，单位元；最多 5 位整数、2 位小数"
+          },
+          "deptno": {
+            "type": "integer",
+            "description": "部门编号，必填且必须存在"
+          }
+        }
+      },
+      "EmpOption": {
+        "type": "object",
+        "properties": {
+          "empno": {
+            "type": "integer",
+            "example": 7369
+          },
+          "ename": {
+            "type": "string",
+            "example": "张三"
+          },
+          "job": {
+            "type": "string",
+            "example": "文员"
+          },
+          "deptno": {
+            "type": "integer",
+            "example": 10
+          },
+          "dname": {
+            "type": "string",
+            "example": "财务部"
+          }
+        }
+      },
+      "PageResultEmp": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Emp"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 14
+          },
+          "pageNum": {
+            "type": "integer",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 8
+          }
+        }
+      },
+      "BatchDeleteRequest": {
+        "type": "object",
+        "required": [
+          "empnos"
+        ],
+        "properties": {
+          "empnos": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "待删除工号列表；去重后最多 100 条"
+          }
+        }
+      },
+      "ResultEmp": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 0
+          },
+          "flag": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "操作成功"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Emp"
+          }
+        },
+        "title": "ResultEmp"
+      },
+      "ResultEmpList": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 0
+          },
+          "flag": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "操作成功"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmpOption"
+            }
+          }
+        },
+        "title": "ResultEmpList"
+      },
+      "ResultPageResultEmp": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 0
+          },
+          "flag": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "操作成功"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultEmp"
+          },
+          "count": {
+            "type": "integer",
+            "nullable": true,
+            "example": 14
+          }
+        },
+        "title": "ResultPageResultEmp"
+      },
+      "ResultVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "example": 0
+          },
+          "flag": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "操作成功"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "title": "ResultVoid"
+      }
+    }
+  }
+}
