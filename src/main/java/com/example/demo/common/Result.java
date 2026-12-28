@@ -1,64 +1,91 @@
 package com.example.demo.common;
 
 /**
- * 统一响应体。
- *
- * TODO(A 临时桩): 正式实现由 A 负责；B 分支此文件仅用于独立编译和自测，合并前替换为 A 的 Result。
- * 字段与总文档保持一致：code、flag、message、data、count。
+ * 统一响应对象。
+ * code：0 成功，1 业务失败，401 未登录，500 系统异常。
+ * flag：code == 0 时为 true。
  */
 public class Result<T> {
 
-    private int code;
-    private boolean flag;
+    private Integer code;
+    private Boolean flag;
     private String message;
     private T data;
     private Long count;
 
-    private Result() {
+    public Result() {
+    }
+
+    public Result(Integer code, Boolean flag, String message, T data, Long count) {
+        this.code = code;
+        this.flag = flag;
+        this.message = message;
+        this.data = data;
+        this.count = count;
     }
 
     public static <T> Result<T> success() {
-        return success("操作成功", null);
+        return new Result<>(0, true, "操作成功", null, null);
     }
 
     public static <T> Result<T> success(T data) {
-        return success("操作成功", data);
+        return new Result<>(0, true, "操作成功", data, null);
     }
 
     public static <T> Result<T> success(String message, T data) {
-        Result<T> result = new Result<>();
-        result.setCode(0);
-        result.setFlag(true);
-        result.setMessage(message);
-        result.setData(data);
-        return result;
+        return new Result<>(0, true, message, data, null);
+    }
+
+    public static <T> Result<T> page(T data, long count) {
+        return new Result<>(0, true, "查询成功", data, count);
+    }
+
+    public static <T> Result<T> failure(String message) {
+        return new Result<>(1, false, message, null, null);
+    }
+
+    public static <T> Result<T> failure(int code, String message) {
+        return new Result<>(code, false, message, null, null);
+    }
+
+    public static <T> Result<T> unauthorized(String message) {
+        return new Result<>(401, false, message, null, null);
+    }
+
+    public static <T> Result<T> error(String message) {
+        return new Result<>(500, false, message, null, null);
+    }
+
+    // 常用别名，方便 B/C/D 模块统一调用
+    public static <T> Result<T> ok() {
+        return success();
+    }
+
+    public static <T> Result<T> ok(T data) {
+        return success(data);
+    }
+
+    public static <T> Result<T> ok(String message, T data) {
+        return success(message, data);
     }
 
     public static <T> Result<T> fail(String message) {
-        return fail(1, message);
+        return failure(message);
     }
 
-    public static <T> Result<T> fail(int code, String message) {
-        Result<T> result = new Result<>();
-        result.setCode(code);
-        result.setFlag(false);
-        result.setMessage(message);
-        return result;
-    }
-
-    public int getCode() {
+    public Integer getCode() {
         return code;
     }
 
-    public void setCode(int code) {
+    public void setCode(Integer code) {
         this.code = code;
     }
 
-    public boolean isFlag() {
+    public Boolean getFlag() {
         return flag;
     }
 
-    public void setFlag(boolean flag) {
+    public void setFlag(Boolean flag) {
         this.flag = flag;
     }
 
