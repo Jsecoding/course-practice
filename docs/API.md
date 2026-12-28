@@ -2,25 +2,41 @@
 
 > 维护人：E（前端、测试、配置与部署）
 > 当前分支：`feature/frontend-ops`
-> 事实基线：`develop` 分支已合并 B（员工管理）模块；A（登录认证与公共基础）、C（部门管理）、D（数据统计）、F（数据库）尚未合并到当前分支。
+> 事实基线：`develop` 已合并 A（登录认证与公共基础）、B（员工管理）、C（部门管理）、D（数据统计）、F（数据库），共 17 个接口。
 
-## 1. 当前可实现范围
+## 1. 接口总览
 
-本文档只把 **已经存在于 develop 分支代码中的接口** 写成“已实现”。其余接口按项目总文档保留路径和用途，但明确标记为“待接入”，不作为已联调结果。
-
-| 模块 | 负责人 | 当前状态 | 说明 |
-|---|---|---|---|
-| 员工管理 | B | 已实现 | `/api/emp/*`，Controller → Service → Mapper 均已存在 |
-| 登录认证与公共基础 | A | 待合并 | 前端登录页、请求封装和 401 处理已预留；当前分支没有 `/api/auth/*` 与 `/api/health` |
-| 部门管理 | C | 待合并 | 前端部门和统计页为占位；员工页的部门下拉先使用项目总文档中的初始部门兜底 |
-| 数据统计 | D | 待合并 | 统计页为占位，未调用 `/api/stat/*` |
-| 数据库 | F | 待合并 | 当前分支没有 `sql/empdb.sql`，需要 F 提供表结构和初始化数据后才能启动完整业务 |
+| 模块 | 负责人 | 方法 | 路径 | 说明 |
+|---|---|---|---|---|
+| 认证 | A | POST | `/api/auth/login` | 登录 |
+| 认证 | A | GET | `/api/auth/me` | 当前用户 |
+| 认证 | A | POST | `/api/auth/logout` | 退出登录 |
+| 公共 | A | GET | `/api/health` | 健康检查 |
+| 员工 | B | POST | `/api/emp/page` | 分页和多条件查询 |
+| 员工 | B | GET | `/api/emp/options` | 员工下拉选项 |
+| 员工 | B | GET | `/api/emp/{empno}` | 员工详情 |
+| 员工 | B | POST | `/api/emp/add` | 新增员工 |
+| 员工 | B | POST | `/api/emp/update` | 修改员工 |
+| 员工 | B | POST | `/api/emp/delete/{empno}` | 删除员工 |
+| 员工 | B | POST | `/api/emp/batchDelete` | 批量删除 |
+| 部门 | C | GET | `/api/dept/list` | 部门列表（带人数） |
+| 部门 | C | POST | `/api/dept/add` | 新增部门 |
+| 部门 | C | POST | `/api/dept/update` | 修改部门 |
+| 部门 | C | POST | `/api/dept/delete/{deptno}` | 删除部门 |
+| 统计 | D | GET | `/api/stat/overview` | 人员/工资总览 |
+| 统计 | D | GET | `/api/stat/dept` | 部门统计 |
 
 ## 2. 公共约定
 
-- 后端是一个 Spring Boot 单体应用，默认端口 `8080`。
+- 后端是 Spring Boot 单体应用，默认端口 `8080`。
 - 请求与响应使用 JSON；日期使用 `yyyy-MM-dd`，时间使用 `yyyy-MM-dd HH:mm:ss`；工资和奖金单位为“元”。
-- 统一响应结构：
+- 除登录和健康检查外，请求头需要：
+
+```text
+Authorization: Bearer <token>
+```
+
+- 统一响应：
 
 ```json
 {
@@ -34,55 +50,80 @@
 
 | 字段 | 说明 |
 |---|---|
-| `code` | `0` 成功，`1` 业务失败，`500` 系统异常 |
+| `code` | `0` 成功，`1` 业务失败，`401` 未登录，`500` 系统异常 |
 | `flag` | 成功为 `true`，失败为 `false` |
 | `message` | 提示信息 |
 | `data` | 业务数据，可能为 `null` |
 | `count` | 分页总数，非分页接口通常为 `null` |
 
-> 当前 B 分支使用临时 `Result` 和 `GlobalExceptionHandler`（文件中标注 `TODO(A)`）。A 合并后可能替换为正式实现；业务失败可能采用 HTTP 200 + `code=1`，也可能采用其他状态码。前端 `apiFetch()` 同时处理“HTTP 非 2xx”和“响应体 `code`/`flag` 表示失败”两种情况。
+- 未登录、token 格式错误、token 过期或已退出时，拦截器返回 HTTP 401：
 
-### 2.1 鉴权（待 A 合并）
-
-项目总文档约定：除登录和健康检查外，请求头需要：
-
-```text
-Authorization: Bearer <token>
+```json
+{"code":401,"flag":false,"message":"未登录或登录已过期","data":null,"count":null}
 ```
 
-当前 develop 分支尚未合并 A 的登录拦截器，因此员工接口在本地可以直接访问。前端已经在 `apiFetch()` 中统一注入 token，并在 HTTP 401 时清理 localStorage 并返回登录页。
+- 业务失败通常返回 HTTP 200 + `code=1`；`@Valid` 参数校验失败也是 `code=1` 和对应字段提示。
+- token 是 UUID 字符串，保存在服务端内存中，有效期 12 小时；退出后立即失效，应用重启后全部失效。
 
-### 2.2 健康检查（待 A 合并）
+## 3. 登录认证与公共接口（A）
 
-预留接口：`GET /api/health`。当前分支没有该 Controller；由于 B 分支的临时 `GlobalExceptionHandler` 会兜底处理找不到的请求，实际可能返回 HTTP 200 + `code=500`。部署脚本会识别这种情况并给出警告。
+### 3.1 登录
 
-## 3. 登录认证接口（待 A 合并）
+**`POST /api/auth/login`**
 
-以下路径来自项目总文档，当前分支 **没有实现**。前端登录页已经按此约定预留请求。
+请求：
 
-| 方法 | 路径 | 用途 | 当前状态 |
-|---|---|---|---|
-| POST | `/api/auth/login` | 登录 | 待 A 合并 |
-| GET | `/api/auth/me` | 当前用户 | 待 A 合并 |
-| POST | `/api/auth/logout` | 退出 | 待 A 合并 |
+```json
+{"username":"admin","password":"123456"}
+```
 
-前端登录页当前提交：
+成功响应：
 
 ```json
 {
-  "username": "admin",
-  "password": "123456"
+  "code": 0,
+  "flag": true,
+  "message": "登录成功",
+  "data": {
+    "token": "e5d6a9c0f8a24d0e9d8f0b7f6a1c2d3e",
+    "user": {
+      "userId": 1,
+      "username": "admin",
+      "realName": "系统管理员",
+      "role": "ADMIN"
+    }
+  },
+  "count": null
 }
 ```
 
-前端从响应的 `data.token` 读取 token（兼容 `data.accessToken`），保存到 `localStorage` 的 `emp_token` 键。登录接口的最终字段名以 A 合并后的代码为准；如果字段不同，需要同步修改 `src/main/resources/static/js/app.js` 中的 `extractToken()`。
+- 用户不存在或密码错误统一返回“用户名或密码错误”，不暴露账号是否存在。
+- 账号禁用返回“账号已被禁用”。
+- 前端登录成功后把 `data.token` 保存到 `localStorage` 的 `emp_token` 键。
 
-当前分支下访问登录页会提示“登录接口尚未接入（A 模块未合并）”，可以点击“暂不登录，进入员工管理预览”进入员工管理页。
+### 3.2 当前用户
 
-## 4. 员工管理接口（已实现）
+**`GET /api/auth/me`**
 
-来源：`src/main/java/com/example/demo/controller/EmpController.java`。
-更详细的 B 模块说明见 [B-员工管理.md](接口说明/B-员工管理.md)。
+成功返回 `data` 为当前用户：`userId`、`username`、`realName`、`role`，不返回密码。
+
+### 3.3 退出登录
+
+**`POST /api/auth/logout`**
+
+撤销当前 token，成功返回 `message="退出成功"`、`data=null`。退出后旧 token 再访问需要登录的接口返回 HTTP 401。
+
+### 3.4 健康检查
+
+**`GET /api/health`**
+
+不需要登录：
+
+```json
+{"code":0,"flag":true,"message":"服务正常","data":"UP","count":null}
+```
+
+## 4. 员工管理接口（B）
 
 ### 4.1 员工字段
 
@@ -98,8 +139,8 @@ Authorization: Bearer <token>
 | `deptno` | Integer | 部门编号，必填且必须存在 |
 | `dname` | String | 部门名称，查询时由 `LEFT JOIN dept` 带出，不参与写入 |
 | `mgrName` | String | 上级姓名，查询时由 `emp` 自连接带出，不参与写入 |
-| `createTime` | String | 创建时间，格式 `yyyy-MM-dd HH:mm:ss` |
-| `updateTime` | String | 更新时间，格式 `yyyy-MM-dd HH:mm:ss` |
+| `createTime` | String | 创建时间 |
+| `updateTime` | String | 更新时间 |
 
 ### 4.2 分页与多条件查询
 
@@ -121,88 +162,33 @@ Authorization: Bearer <token>
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
-| `pageNum` | 1 | 页码；小于 1 时按 1 处理，超过最后一页时自动调整到最后一页 |
-| `pageSize` | 8 | 每页条数；小于 1 时按 8 处理，最大 100 |
+| `pageNum` | 1 | 页码；小于 1 按 1 处理，超过最后一页自动调整到最后一页 |
+| `pageSize` | 8 | 每页条数；小于 1 按 8 处理，最大 100 |
 | `ename` | — | 姓名模糊查询 |
 | `job` | — | 岗位模糊查询 |
 | `deptno` | — | 部门精确查询 |
 | `minSal` | — | 最低工资（含），单位元 |
 | `maxSal` | — | 最高工资（含），单位元 |
 
-响应示例（记录值仅为结构示意）：
-
-```json
-{
-  "code": 0,
-  "flag": true,
-  "message": "操作成功",
-  "data": {
-    "list": [
-      {
-        "empno": 7369,
-        "ename": "张三",
-        "job": "文员",
-        "mgr": 7566,
-        "hiredate": "2026-01-15",
-        "sal": 8000.00,
-        "comm": 1000.00,
-        "deptno": 10,
-        "createTime": "2026-01-15 10:00:00",
-        "updateTime": "2026-01-15 10:00:00",
-        "dname": "财务部",
-        "mgrName": "李强"
-      }
-    ],
-    "total": 14,
-    "pageNum": 1,
-    "pageSize": 8
-  },
-  "count": 14
-}
-```
-
-业务错误示例：
-
-```json
-{
-  "code": 1,
-  "flag": false,
-  "message": "最低工资不能大于最高工资",
-  "data": null,
-  "count": null
-}
-```
+响应 `data` 为 `PageResult<Emp>`：`list`、`total`、`pageNum`、`pageSize`；顶层 `count` 为总记录数。最少工资大于最高工资时返回业务错误。
 
 ### 4.3 员工下拉选项
 
 **`GET /api/emp/options`**
 
-返回 `data` 为员工数组，字段：`empno`、`ename`、`job`、`deptno`、`dname`，按工号升序。
+返回员工数组，字段：`empno`、`ename`、`job`、`deptno`、`dname`，按工号升序。
 
 ### 4.4 员工详情
 
 **`GET /api/emp/{empno}`**
 
-成功返回 `data` 为单个员工；不存在时返回业务错误“员工不存在”。
+成功返回 `data` 为单个员工；不存在时返回“员工不存在”。
 
 ### 4.5 新增员工
 
 **`POST /api/emp/add`**
 
-```json
-{
-  "empno": null,
-  "ename": "示例员工",
-  "job": "文员",
-  "mgr": null,
-  "hiredate": "2026-01-15",
-  "sal": 8000.00,
-  "comm": null,
-  "deptno": 10
-}
-```
-
-示例值只说明格式，不是种子数据实测结果。`empno` 不传或为 `null` 时由后端自动生成；响应 `data` 为新增后的员工详情。
+请求体字段见 4.1。`empno` 不传或为 `null` 时自动生成；响应 `data` 为新增后的员工详情（含 `dname`、`mgrName`）。校验部门存在、上级存在且不能是本人、工号唯一。
 
 ### 4.6 修改员工
 
@@ -221,9 +207,7 @@ Authorization: Bearer <token>
 **`POST /api/emp/batchDelete`**
 
 ```json
-{
-  "empnos": [7369, 7900]
-}
+{"empnos":[7369,7900]}
 ```
 
 - `empnos` 不能为空；
@@ -231,58 +215,82 @@ Authorization: Bearer <token>
 - 任意一条不存在或有直接下属时整批失败，不删除任何一条；
 - Service 使用 `@Transactional` 保证原子性。
 
-### 4.9 错误提示汇总
+## 5. 部门管理接口（C）
 
-| 场景 | 提示 |
+### 5.1 部门字段
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `deptno` | Integer | 部门编号，主键，必填，正整数，不能重复 |
+| `dname` | String | 部门名称，必填，最多 20 个字符 |
+| `loc` | String | 办公城市/地址，最多 20 个字符，可空 |
+| `empCount` | Integer | 部门人数，仅列表返回，不参与写入 |
+
+### 5.2 部门列表
+
+**`GET /api/dept/list`**
+
+返回 `List<Dept>`，按 `deptno` 升序，每个部门带 `empCount`；使用 `LEFT JOIN emp`，没有员工的部门也会返回且 `empCount=0`。
+
+### 5.3 新增部门
+
+**`POST /api/dept/add`**
+
+请求体：`deptno`（必填、正整数、唯一）、`dname`（必填、最多 20 字符）、`loc`（可空、最多 20 字符）。`dname`/`loc` 去首尾空格，空地址保存为 `null`。成功返回 `data` 为新增后的部门。
+
+### 5.4 修改部门
+
+**`POST /api/dept/update`**
+
+请求体字段同新增，但 `deptno` 必须已存在；只修改 `dname` 和 `loc`，不修改主键。
+
+### 5.5 删除部门
+
+**`POST /api/dept/delete/{deptno}`**
+
+部门不存在或部门下还有员工时拒绝删除，提示“该部门下还有 N 名员工，不能删除”。
+
+## 6. 数据统计接口（D）
+
+两个接口都只读、无参数、不分页、不使用缓存。
+
+### 6.1 人员/工资总览
+
+**`GET /api/stat/overview`**
+
+`data` 字段：
+
+| 字段 | 说明 |
 |---|---|
-| 工号为空 | 工号不能为空 |
-| 工号重复 | 工号已存在 / 工号已存在，请重试 |
-| 部门不存在 | 部门不存在 |
-| 上级不存在 | 上级员工不存在 |
-| 上级为本人 | 上级不能是本人 |
-| 员工不存在 | 员工不存在 |
-| 有下属的员工被删除 | 该员工下还有 N 名下属，不能删除 |
-| 批量删除为空 | 批量删除列表不能为空 |
-| 批量删除超过 100 条 | 批量删除最多 100 条 |
-| 批量删除含不存在的员工 | 批量删除数据中存在不存在的员工 |
-| 批量删除含被引用为上级的员工 | 工号 X 下还有 N 名下属，不能删除 |
-| 最低工资大于最高工资 | 最低工资不能大于最高工资 |
+| `totalEmp` | 员工总数 |
+| `totalDept` | 部门总数 |
+| `avgSal` | 平均工资（元） |
+| `maxSal` | 最高工资（元） |
+| `minSal` | 最低工资（元） |
+| `totalSalary` | 工资总额（元） |
 
-## 5. 部门管理接口（待 C 合并）
+种子数据期望值：员工 14、部门 4、平均 13071.43、最高 35000.00、最低 6000.00、总额 183000.00。工资指标基于 `emp.sal`，不包含奖金。
 
-以下路径来自项目总文档，当前分支 **没有实现**：
+### 6.2 部门统计
 
-| 方法 | 路径 | 用途 | 当前状态 |
-|---|---|---|---|
-| GET | `/api/dept/list` | 部门列表 | 待 C 合并 |
-| POST | `/api/dept/add` | 新增部门 | 待 C 合并 |
-| POST | `/api/dept/update` | 修改部门 | 待 C 合并 |
-| POST | `/api/dept/delete/{deptno}` | 删除部门 | 待 C 合并 |
+**`GET /api/stat/dept`**
 
-前端 `loadDepartments()` 会先尝试调用 `GET /api/dept/list`；如果接口返回 404 或空列表，则使用项目总文档中的 4 个初始部门（10 财务部、20 研发部、30 销售部、40 运营部）作为临时下拉数据。C 合并后接口可用时会自动切换为真实数据，不再使用兜底列表。
-
-## 6. 数据统计接口（待 D 合并）
-
-| 方法 | 路径 | 用途 | 当前状态 |
-|---|---|---|---|
-| GET | `/api/stat/overview` | 人员/工资总览 | 待 D 合并 |
-| GET | `/api/stat/dept` | 部门统计 | 待 D 合并 |
-
-前端数据统计页当前为占位页面，没有调用这两个接口。
+`data` 为部门数组，字段：`deptno`、`dname`、`loc`、`empCount`、`avgSal`、`maxSal`、`minSal`、`totalSal`，按部门编号升序。没有员工的部门仍返回一行，`empCount=0`，薪资字段为 `null`；前端显示“—”。
 
 ## 7. 前端对接说明
 
 - 前端为原生 HTML + CSS + JavaScript，不需要 Node.js、npm 或前端构建工具。
 - 入口：`src/main/resources/static/index.html`（登录）、`src/main/resources/static/app.html`（后台主界面）。
-- 请求封装：`src/main/resources/static/js/app.js` 中的 `apiFetch()`。
-- 动态文本统一通过 `escapeHtml()` 转义；员工表格使用事件委托处理编辑、删除和勾选。
-- token 保存到 `localStorage`，键名为 `emp_token`；请求自动带 `Authorization: Bearer <token>`。
-- HTTP 401 会清理 token 并跳回 `index.html?expired=1`。
-- 当前分支无鉴权拦截器时，登录页提供“员工管理预览”入口，直接打开 `app.html`；A 合并后，后端返回 401 会自动跳回登录页。
+- 统一请求封装：`src/main/resources/static/js/app.js` 中的 `apiFetch()`。
+- token 保存到 `localStorage` 的 `emp_token` 键；每个请求自动带 `Authorization: Bearer <token>`。
+- HTTP 401 会清理 token 并跳转 `index.html?expired=1`，登录页显示“登录已失效，请重新登录”。
+- 登录后访问 `app.html`；未登录访问 `app.html` 会回到登录页。
+- 动态文本统一通过 `escapeHtml()` 转义；员工/部门/统计表格使用事件委托；部门和上级下拉选项用 DOM API 创建。
+- 业务错误通过页面顶部 toast 或弹窗内错误区域显示；删除、批量删除使用自定义确认弹窗。
 
 ## 8. OpenAPI 文档
 
-`docs/openapi.json` 只包含当前已实现的 7 个员工管理接口。A/C/D 合并后再补充登录、部门、统计和健康检查路径。
+`docs/openapi.json` 包含当前全部 17 个接口和 24 个模型，已按模块补充中文标签、摘要、说明和 401 响应。
 
 启动应用后可以访问：
 
@@ -290,4 +298,9 @@ Authorization: Bearer <token>
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 - 静态文件版本：`docs/openapi.json`
 
-> 注意：当前分支没有 F 的数据库脚本时，应用启动会因缺少 `empdb` 表而无法完成员工接口查询；Swagger 文档本身仍依赖应用成功启动。
+更细的模块接口约定见：
+
+- [A-登录认证与公共基础.md](接口说明/A-登录认证与公共基础.md)
+- [B-员工管理.md](接口说明/B-员工管理.md)
+- [C-部门管理.md](接口说明/C-部门管理.md)
+- [D-数据统计.md](接口说明/D-数据统计.md)

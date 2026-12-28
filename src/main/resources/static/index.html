@@ -20,28 +20,28 @@
             <li>
                 <span class="feature-dot"></span>
                 <div>
-                    <strong>员工管理</strong>
-                    <span>筛选、分页、新增、编辑、删除和批量删除</span>
+                    <strong>员工与部门管理</strong>
+                    <span>员工筛选、分页、增删改查，部门卡片与人数统计</span>
                 </div>
             </li>
             <li>
                 <span class="feature-dot"></span>
                 <div>
-                    <strong>统一接口</strong>
-                    <span>通过 JSON 接口与 Spring Boot 后端交互</span>
+                    <strong>数据统计</strong>
+                    <span>人员总览、部门人员分布和部门薪资对比</span>
                 </div>
             </li>
             <li>
                 <span class="feature-dot"></span>
                 <div>
-                    <strong>安全连接</strong>
+                    <strong>安全登录</strong>
                     <span>token 存储于 localStorage，请求自动携带 Authorization</span>
                 </div>
             </li>
         </ul>
         <div class="brand-status">
             <span class="status-dot"></span>
-            当前已接入：员工管理（B 模块）。登录认证、部门管理和数据统计接口待对应模块合并。
+            当前已接入：登录认证、员工管理、部门管理和数据统计全部模块。
         </div>
     </section>
 
@@ -72,10 +72,9 @@
             </div>
 
             <p class="login-note">
-                登录认证接口由 A 模块负责。该接口尚未合并时，登录会提示认证接口不可用；
-                可以先进入员工管理预览页面验证员工模块。
+                登录成功后 token 会保存到浏览器 localStorage，后续请求自动携带
+                <code>Authorization: Bearer &lt;token&gt;</code>。
             </p>
-            <a class="btn btn-ghost btn-block" href="app.html">暂不登录，进入员工管理预览</a>
         </div>
     </section>
 </main>

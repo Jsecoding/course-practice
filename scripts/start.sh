@@ -84,5 +84,5 @@ if command -v curl >/dev/null 2>&1; then
         sleep 1
     done
     echo "提示：服务进程仍在运行，但健康检查暂未通过（$HEALTH_URL）。" >&2
-    echo "      当前分支尚未合并 A 的 /api/health 接口，合并后可使用该检查；请查看日志确认启动情况。" >&2
+    echo "      请查看日志，确认数据库连接、端口和健康检查地址是否正确。" >&2
 fi

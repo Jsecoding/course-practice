@@ -3,21 +3,15 @@
 /*
  * 企业人事管理系统 - 前端脚本
  *
- * 当前 develop 分支只合并了 B（员工管理）模块，因此：
- * - 登录页会调用 A 预留的 /api/auth/* 接口，接口合并后即可使用；
- * - 员工管理页完整对接 B 的 /api/emp/* 接口；
- * - 部门管理、数据统计页暂为占位，等待 C、D 模块合并。
+ * 当前 develop 已合并 A（登录认证）、B（员工管理）、C（部门管理）、D（数据统计）：
+ * - 登录页调用 /api/auth/login，token 保存到 localStorage；
+ * - 后台主界面调用 /api/auth/me、/api/auth/logout；
+ * - 员工页调用 /api/emp/*；
+ * - 部门页调用 /api/dept/*；
+ * - 统计页调用 /api/stat/*。
  */
 
 const TOKEN_KEY = 'emp_token';
-
-/** 部门接口（C 模块）尚未合并时的临时下拉数据，来源为项目总文档中的初始部门。 */
-const DEPT_FALLBACK = Object.freeze([
-    { deptno: 10, dname: '财务部' },
-    { deptno: 20, dname: '研发部' },
-    { deptno: 30, dname: '销售部' },
-    { deptno: 40, dname: '运营部' }
-]);
 
 const VIEW_META = Object.freeze({
     emp: {
@@ -26,11 +20,11 @@ const VIEW_META = Object.freeze({
     },
     dept: {
         title: '部门管理',
-        subtitle: '模块接口待 C 合并后接入'
+        subtitle: '查看部门人数，新增、编辑和删除部门'
     },
     stat: {
         title: '数据统计',
-        subtitle: '模块接口待 D 合并后接入'
+        subtitle: '人员总览、部门人员分布与薪资对比'
     }
 });
 
@@ -40,11 +34,17 @@ const state = {
     total: 0,
     employees: [],
     employeeOptions: [],
-    deptOptions: [],
+    departments: [],
     selectedEmpnos: new Set(),
     editingEmpno: null,
+    editingDeptno: null,
     confirmCallback: null,
-    loadSeq: 0
+    currentUser: null,
+    statOverview: null,
+    deptStats: [],
+    loadSeq: 0,
+    deptLoadSeq: 0,
+    statLoadSeq: 0
 };
 
 function $(id) {
@@ -74,6 +74,17 @@ function formatMoney(value) {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
+}
+
+function formatCount(value) {
+    if (value === null || value === undefined || value === '') {
+        return '—';
+    }
+    const number = Number(value);
+    if (Number.isNaN(number)) {
+        return String(value);
+    }
+    return number.toLocaleString('zh-CN');
 }
 
 function getToken() {
@@ -188,7 +199,7 @@ async function apiFetch(path, options) {
         const message = payload && payload.message
             ? payload.message
             : '请求失败（HTTP ' + response.status + '）';
-        throw createRequestError(message, response.status);
+        throw createRequestError(message, response.status, payload ? payload.code : undefined);
     }
 
     if (payload && ((typeof payload.code === 'number' && payload.code !== 0) || payload.flag === false)) {
@@ -224,7 +235,6 @@ function initLoginPage() {
 
 async function handleLoginSubmit(event) {
     event.preventDefault();
-    const form = $('loginForm');
     const errorElement = $('loginError');
     const submitButton = $('loginSubmit');
     const username = $('username').value.trim();
@@ -252,18 +262,12 @@ async function handleLoginSubmit(event) {
         });
         const token = extractToken(result);
         if (!token) {
-            throw createRequestError('登录成功，但响应中没有 token 字段。请核对 A 模块的登录接口。', 0);
+            throw createRequestError('登录成功，但响应中没有 token 字段。', 0);
         }
         setToken(token);
         window.location.href = 'app.html';
     } catch (error) {
-        const isMissingEndpoint = error.status === 404 ||
-            (error.code === 500 && (!error.message || error.message.indexOf('系统异常') !== -1));
-        if (isMissingEndpoint) {
-            showFormError(errorElement, '登录接口暂不可用（若 A 模块尚未合并，请先进入员工管理预览）。');
-        } else {
-            showFormError(errorElement, error.message || '登录失败，请稍后重试。');
-        }
+        showFormError(errorElement, error.message || '登录失败，请稍后重试。');
     } finally {
         submitButton.disabled = false;
         submitButton.textContent = '登录';
@@ -273,6 +277,10 @@ async function handleLoginSubmit(event) {
 /* ---------------- 后台主界面 ---------------- */
 
 function initAppPage() {
+    if (!getToken()) {
+        window.location.replace('index.html');
+        return;
+    }
     bindAppEvents();
     showView(getInitialView(), false);
     initAppData();
@@ -288,86 +296,77 @@ async function initAppData() {
     if (pageSizeSelect) {
         pageSizeSelect.value = String(state.pageSize);
     }
-    await loadCurrentUser();
+
+    const userLoaded = await loadCurrentUser();
+    if (!userLoaded) {
+        return;
+    }
     await loadDepartments();
-    renderDeptOptions();
     await loadEmployees(1);
+
+    if (getInitialView() === 'stat') {
+        await loadStatistics();
+    }
 }
 
 async function loadCurrentUser() {
     const nameElement = $('currentUserName');
-    const logoutButton = $('logoutBtn');
-    const loginLink = $('loginLink');
-    const previewBanner = $('previewBanner');
-    if (!nameElement) {
-        return;
-    }
-
-    if (!getToken()) {
-        nameElement.textContent = '未登录（预览）';
-        if (previewBanner) {
-            previewBanner.hidden = false;
-        }
-        if (logoutButton) {
-            logoutButton.hidden = true;
-        }
-        if (loginLink) {
-            loginLink.hidden = false;
-        }
-        return;
-    }
-
-    if (previewBanner) {
-        previewBanner.hidden = true;
-    }
-    if (logoutButton) {
-        logoutButton.hidden = false;
-    }
-    if (loginLink) {
-        loginLink.hidden = true;
-    }
-
     try {
         const result = await apiFetch('/api/auth/me');
         const user = result && result.data ? result.data : {};
-        nameElement.textContent = user.realName || user.real_name || user.username || '已登录用户';
+        state.currentUser = user;
+        if (nameElement) {
+            const role = user.role ? '（' + user.role + '）' : '';
+            nameElement.textContent = (user.realName || user.username || '已登录用户') + role;
+        }
+        return true;
     } catch (error) {
         if (error.status === 401) {
-            return;
+            return false;
         }
-        nameElement.textContent = '已登录用户';
-        showToast('当前用户接口暂不可用：' + error.message, 'error');
+        if (nameElement) {
+            nameElement.textContent = '已登录用户';
+        }
+        showToast('获取当前用户信息失败：' + error.message, 'error');
+        return true;
     }
 }
 
+/* ---------------- 部门管理 ---------------- */
+
 async function loadDepartments() {
+    const seq = ++state.deptLoadSeq;
     try {
         const result = await apiFetch('/api/dept/list');
+        if (seq !== state.deptLoadSeq) {
+            return false;
+        }
         const data = result && result.data;
-        const list = Array.isArray(data) ? data : (data && Array.isArray(data.list) ? data.list : []);
-        const mapped = list
+        const list = Array.isArray(data) ? data : [];
+        state.departments = list
             .filter(function (dept) {
                 return dept && dept.deptno !== null && dept.deptno !== undefined;
             })
             .map(function (dept) {
+                const empCount = Number(dept.empCount);
                 return {
                     deptno: Number(dept.deptno),
-                    dname: dept.dname || ('部门 ' + dept.deptno)
+                    dname: dept.dname || ('部门 ' + dept.deptno),
+                    loc: dept.loc || '',
+                    empCount: Number.isNaN(empCount) ? 0 : empCount
                 };
             });
-        if (mapped.length > 0) {
-            state.deptOptions = mapped;
-            return;
-        }
+        renderDeptOptions();
+        renderDepartmentCards();
+        return true;
     } catch (error) {
-        if (error.status === 401) {
-            return;
+        if (seq !== state.deptLoadSeq || error.status === 401) {
+            return false;
         }
-        // C 模块尚未合并时 /api/dept/list 可能返回 404，此时使用总文档中的初始部门。
+        showToast(error.message || '部门数据加载失败。', 'error');
+        renderDepartmentCards(error.message || '部门数据加载失败。');
+        return false;
     }
-    state.deptOptions = DEPT_FALLBACK.map(function (dept) {
-        return { deptno: dept.deptno, dname: dept.dname };
-    });
 }
 
 function renderDeptOptions() {
@@ -385,7 +384,7 @@ function fillDeptSelect(select, placeholder) {
     placeholderOption.value = '';
     placeholderOption.textContent = placeholder;
     select.appendChild(placeholderOption);
-    state.deptOptions.forEach(function (dept) {
+    state.departments.forEach(function (dept) {
         const option = document.createElement('option');
         option.value = String(dept.deptno);
         option.textContent = dept.dname;
@@ -397,6 +396,166 @@ function fillDeptSelect(select, placeholder) {
         select.value = currentValue;
     }
 }
+
+function renderDepartmentCards(emptyMessage) {
+    const grid = $('deptGrid');
+    const summary = $('deptSummary');
+    if (summary) {
+        summary.textContent = state.departments.length > 0
+            ? '共 ' + state.departments.length + ' 个部门，卡片显示各部门员工人数，支持新增、编辑和删除。'
+            : '共 0 个部门';
+    }
+    if (!grid) {
+        return;
+    }
+    if (state.departments.length === 0) {
+        grid.innerHTML = '<div class="placeholder-card compact"><p>' +
+            escapeHtml(emptyMessage || '暂无部门数据。') + '</p></div>';
+        return;
+    }
+    grid.innerHTML = state.departments.map(function (dept) {
+        const count = Number(dept.empCount) || 0;
+        return '<article class="dept-card">' +
+            '<div class="dept-card-head">' +
+            '<span class="dept-no">#' + escapeHtml(dept.deptno) + '</span>' +
+            '<span class="dept-count">' + escapeHtml(count) + ' 人</span>' +
+            '</div>' +
+            '<h3>' + escapeHtml(dept.dname) + '</h3>' +
+            '<p class="dept-loc">办公城市：' + escapeHtml(dept.loc || '未填写') + '</p>' +
+            '<div class="dept-card-actions">' +
+            '<button class="link-btn" type="button" data-dept-action="edit" data-deptno="' +
+            escapeHtml(dept.deptno) + '">编辑</button>' +
+            '<button class="link-btn danger" type="button" data-dept-action="delete" data-deptno="' +
+            escapeHtml(dept.deptno) + '">删除</button>' +
+            '</div>' +
+            '</article>';
+    }).join('');
+}
+
+function resetDeptForm() {
+    const form = $('deptForm');
+    if (form) {
+        form.reset();
+    }
+    hideFormError($('deptFormError'));
+    const deptnoInput = $('deptDeptno');
+    if (deptnoInput) {
+        deptnoInput.disabled = false;
+    }
+}
+
+function openDeptModal(deptno) {
+    const isEdit = deptno !== null && deptno !== undefined && deptno !== '';
+    state.editingDeptno = isEdit ? Number(deptno) : null;
+    resetDeptForm();
+
+    $('deptModalTitle').textContent = isEdit ? '编辑部门' : '新增部门';
+    $('deptDeptnoHint').textContent = isEdit
+        ? '修改部门时编号不可更改。'
+        : '部门编号必须是正整数，且不能重复。';
+
+    if (isEdit) {
+        const dept = state.departments.find(function (item) {
+            return item.deptno === Number(deptno);
+        });
+        if (!dept) {
+            showToast('部门不存在，请刷新部门列表。', 'error');
+            return;
+        }
+        $('deptDeptno').value = String(dept.deptno);
+        $('deptDeptno').disabled = true;
+        $('deptDname').value = dept.dname || '';
+        $('deptLoc').value = dept.loc || '';
+    }
+
+    openModal($('deptModal'));
+    window.setTimeout(function () {
+        if (isEdit) {
+            $('deptDname').focus();
+        } else {
+            $('deptDeptno').focus();
+        }
+    }, 0);
+}
+
+function collectDeptForm() {
+    const deptnoRaw = $('deptDeptno').value.trim();
+    return {
+        deptno: deptnoRaw === '' ? null : Number(deptnoRaw),
+        dname: $('deptDname').value.trim(),
+        loc: $('deptLoc').value.trim()
+    };
+}
+
+function validateDeptForm(dept) {
+    if (dept.deptno === null) {
+        return '部门编号不能为空。';
+    }
+    if (!Number.isInteger(dept.deptno) || dept.deptno <= 0) {
+        return '部门编号必须是正整数。';
+    }
+    if (!dept.dname) {
+        return '部门名称不能为空。';
+    }
+    if (dept.dname.length > 20) {
+        return '部门名称最多 20 个字符。';
+    }
+    if (dept.loc.length > 20) {
+        return '办公城市最多 20 个字符。';
+    }
+    return '';
+}
+
+async function handleDeptFormSubmit(event) {
+    event.preventDefault();
+    const errorElement = $('deptFormError');
+    const submitButton = $('deptSubmitBtn');
+    hideFormError(errorElement);
+
+    const dept = collectDeptForm();
+    const validationMessage = validateDeptForm(dept);
+    if (validationMessage) {
+        showFormError(errorElement, validationMessage);
+        return;
+    }
+
+    const isEdit = state.editingDeptno !== null;
+    const payload = {
+        deptno: isEdit ? state.editingDeptno : dept.deptno,
+        dname: dept.dname,
+        loc: dept.loc === '' ? null : dept.loc
+    };
+
+    submitButton.disabled = true;
+    submitButton.textContent = '保存中…';
+    try {
+        const result = await apiFetch(isEdit ? '/api/dept/update' : '/api/dept/add', {
+            method: 'POST',
+            body: payload
+        });
+        showToast((result && result.message) || (isEdit ? '修改成功' : '新增成功'), 'success');
+        closeModal($('deptModal'));
+        await loadDepartments();
+    } catch (error) {
+        if (error.status === 401) {
+            return;
+        }
+        showFormError(errorElement, error.message || (isEdit ? '修改失败。' : '新增失败。'));
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = '保存';
+    }
+}
+
+async function deleteDepartment(deptno) {
+    const result = await apiFetch('/api/dept/delete/' + encodeURIComponent(String(deptno)), {
+        method: 'POST'
+    });
+    showToast((result && result.message) || '删除成功', 'success');
+    await loadDepartments();
+}
+
+/* ---------------- 员工管理 ---------------- */
 
 function renderManagerOptions(selectedValue) {
     const select = $('empMgr');
@@ -645,24 +804,6 @@ function updateBatchDeleteButton() {
         : '批量删除';
 }
 
-/* ---------------- 员工弹窗 ---------------- */
-
-function openModal(element) {
-    if (element) {
-        element.hidden = false;
-        document.body.classList.add('modal-open');
-    }
-}
-
-function closeModal(element) {
-    if (element) {
-        element.hidden = true;
-    }
-    if (!document.querySelector('.modal-overlay:not([hidden])')) {
-        document.body.classList.remove('modal-open');
-    }
-}
-
 function resetEmployeeForm() {
     const form = $('empForm');
     if (form) {
@@ -848,6 +989,22 @@ async function handleEmployeeFormSubmit(event) {
 
 /* ---------------- 删除与确认弹窗 ---------------- */
 
+function openModal(element) {
+    if (element) {
+        element.hidden = false;
+        document.body.classList.add('modal-open');
+    }
+}
+
+function closeModal(element) {
+    if (element) {
+        element.hidden = true;
+    }
+    if (!document.querySelector('.modal-overlay:not([hidden])')) {
+        document.body.classList.remove('modal-open');
+    }
+}
+
 function openConfirm(options) {
     state.confirmCallback = options.onConfirm;
     $('confirmTitle').textContent = options.title || '确认操作';
@@ -905,9 +1062,166 @@ async function batchDeleteEmployees(empnos) {
     await loadEmployees(nextPage);
 }
 
+/* ---------------- 数据统计 ---------------- */
+
+function setStatLoading() {
+    const cards = $('statCards');
+    if (cards) {
+        cards.innerHTML = '<div class="stat-card stat-card-loading"><span class="stat-label">正在加载统计…</span></div>';
+    }
+    const distribution = $('deptDistribution');
+    if (distribution) {
+        distribution.innerHTML = '<p class="muted">正在加载统计…</p>';
+    }
+    const summary = $('deptDistSummary');
+    if (summary) {
+        summary.textContent = '';
+    }
+    const tbody = $('statDeptTableBody');
+    if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">正在加载统计…</td></tr>';
+    }
+}
+
+async function loadStatistics() {
+    const seq = ++state.statLoadSeq;
+    setStatLoading();
+    try {
+        const results = await Promise.all([
+            apiFetch('/api/stat/overview'),
+            apiFetch('/api/stat/dept')
+        ]);
+        if (seq !== state.statLoadSeq) {
+            return;
+        }
+        const overviewResult = results[0];
+        const deptResult = results[1];
+        state.statOverview = overviewResult && overviewResult.data ? overviewResult.data : null;
+        state.deptStats = deptResult && Array.isArray(deptResult.data) ? deptResult.data : [];
+        renderStatOverview();
+        renderDeptDistribution();
+        renderStatDeptTable();
+    } catch (error) {
+        if (seq !== state.statLoadSeq || error.status === 401) {
+            return;
+        }
+        showToast(error.message || '统计数据加载失败。', 'error');
+        renderStatError(error.message || '统计数据加载失败。');
+    }
+}
+
+function renderStatError(message) {
+    const cards = $('statCards');
+    if (cards) {
+        cards.innerHTML = '<div class="stat-card stat-card-loading"><span class="stat-label">' +
+            escapeHtml(message) + '</span></div>';
+    }
+    const distribution = $('deptDistribution');
+    if (distribution) {
+        distribution.innerHTML = '<p class="muted">' + escapeHtml(message) + '</p>';
+    }
+    const tbody = $('statDeptTableBody');
+    if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + escapeHtml(message) + '</td></tr>';
+    }
+}
+
+function moneyUnit(value) {
+    return value === null || value === undefined || value === '' ? '' : '元';
+}
+
+function statCardMarkup(label, value, unit) {
+    return '<div class="stat-card">' +
+        '<span class="stat-label">' + escapeHtml(label) + '</span>' +
+        '<div class="stat-value">' + escapeHtml(value) +
+        (unit ? '<span class="stat-unit">' + escapeHtml(unit) + '</span>' : '') +
+        '</div>' +
+        '</div>';
+}
+
+function renderStatOverview() {
+    const root = $('statCards');
+    if (!root) {
+        return;
+    }
+    if (!state.statOverview) {
+        root.innerHTML = '<div class="stat-card stat-card-loading"><span class="stat-label">暂无统计数据</span></div>';
+        return;
+    }
+    const overview = state.statOverview;
+    root.innerHTML = [
+        statCardMarkup('员工总数', formatCount(overview.totalEmp), '人'),
+        statCardMarkup('部门总数', formatCount(overview.totalDept), '个'),
+        statCardMarkup('平均工资', formatMoney(overview.avgSal), moneyUnit(overview.avgSal)),
+        statCardMarkup('最高工资', formatMoney(overview.maxSal), moneyUnit(overview.maxSal)),
+        statCardMarkup('最低工资', formatMoney(overview.minSal), moneyUnit(overview.minSal)),
+        statCardMarkup('工资总额', formatMoney(overview.totalSalary), moneyUnit(overview.totalSalary))
+    ].join('');
+}
+
+function renderDeptDistribution() {
+    const container = $('deptDistribution');
+    const summary = $('deptDistSummary');
+    if (!container) {
+        return;
+    }
+    if (state.deptStats.length === 0) {
+        container.innerHTML = '<p class="muted">暂无部门统计数据。</p>';
+        if (summary) {
+            summary.textContent = '';
+        }
+        return;
+    }
+    const totalEmployees = state.deptStats.reduce(function (sum, item) {
+        return sum + (Number(item.empCount) || 0);
+    }, 0);
+    const maxCount = Math.max.apply(null, state.deptStats.map(function (item) {
+        return Number(item.empCount) || 0;
+    }).concat([1]));
+    if (summary) {
+        summary.textContent = '共 ' + state.deptStats.length + ' 个部门，' + totalEmployees + ' 名员工';
+    }
+    container.innerHTML = state.deptStats.map(function (item) {
+        const count = Number(item.empCount) || 0;
+        const percent = Math.max(0, Math.min(100, Math.round(count / maxCount * 100)));
+        const location = item.loc || '未填写';
+        return '<div class="distribution-row">' +
+            '<div class="distribution-label">' +
+            '<span>' + escapeHtml(item.dname) + '</span>' +
+            '<small>#' + escapeHtml(item.deptno) + ' · ' + escapeHtml(location) + '</small>' +
+            '</div>' +
+            '<div class="distribution-track"><div class="distribution-bar" style="width:' + percent + '%"></div></div>' +
+            '<div class="distribution-count">' + escapeHtml(count) + ' 人</div>' +
+            '</div>';
+    }).join('');
+}
+
+function renderStatDeptTable() {
+    const tbody = $('statDeptTableBody');
+    if (!tbody) {
+        return;
+    }
+    if (state.deptStats.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">暂无部门统计数据。</td></tr>';
+        return;
+    }
+    tbody.innerHTML = state.deptStats.map(function (item) {
+        return '<tr>' +
+            '<td><span class="cell-name">' + escapeHtml(item.dname) + '</span>' +
+            '<span class="cell-sub">#' + escapeHtml(item.deptno) + '</span></td>' +
+            '<td>' + escapeHtml(item.loc || '—') + '</td>' +
+            '<td class="num">' + escapeHtml(formatCount(item.empCount)) + '</td>' +
+            '<td class="num amount">' + escapeHtml(formatMoney(item.avgSal)) + '</td>' +
+            '<td class="num amount">' + escapeHtml(formatMoney(item.maxSal)) + '</td>' +
+            '<td class="num amount">' + escapeHtml(formatMoney(item.minSal)) + '</td>' +
+            '<td class="num amount">' + escapeHtml(formatMoney(item.totalSal)) + '</td>' +
+            '</tr>';
+    }).join('');
+}
+
 /* ---------------- 视图与事件 ---------------- */
 
-function showView(view, reloadEmployee) {
+function showView(view, loadData) {
     const target = VIEW_META[view] ? view : 'emp';
     document.querySelectorAll('.nav-item').forEach(function (button) {
         const active = button.dataset.view === target;
@@ -929,8 +1243,27 @@ function showView(view, reloadEmployee) {
     if (subtitleElement) {
         subtitleElement.textContent = VIEW_META[target].subtitle;
     }
-    if (reloadEmployee && target === 'emp') {
-        loadEmployees(state.pageNum);
+    if (loadData) {
+        if (target === 'emp') {
+            loadEmployees(state.pageNum);
+        } else if (target === 'dept') {
+            loadDepartments();
+        } else if (target === 'stat') {
+            loadStatistics();
+        }
+    }
+}
+
+function bindCloseButton(buttonId, modalId) {
+    const button = $(buttonId);
+    if (button) {
+        button.addEventListener('click', function () {
+            if (modalId === 'confirmModal') {
+                closeConfirm();
+            } else {
+                closeModal($(modalId));
+            }
+        });
     }
 }
 
@@ -1056,6 +1389,52 @@ function bindAppEvents() {
         });
     }
 
+    const addDeptButton = $('addDeptBtn');
+    if (addDeptButton) {
+        addDeptButton.addEventListener('click', function () {
+            openDeptModal(null);
+        });
+    }
+
+    const deptGrid = $('deptGrid');
+    if (deptGrid) {
+        deptGrid.addEventListener('click', function (event) {
+            const actionButton = event.target.closest('button[data-dept-action]');
+            if (!actionButton) {
+                return;
+            }
+            const deptno = actionButton.dataset.deptno;
+            const dept = state.departments.find(function (item) {
+                return item.deptno === Number(deptno);
+            });
+            if (actionButton.dataset.deptAction === 'edit') {
+                openDeptModal(deptno);
+            } else if (actionButton.dataset.deptAction === 'delete') {
+                openConfirm({
+                    title: '删除部门',
+                    message: '确定删除部门「' + (dept ? dept.dname : deptno) + '」（#' + deptno +
+                        '）吗？部门下还有员工时会被拒绝。',
+                    okText: '删除',
+                    onConfirm: function () {
+                        return deleteDepartment(deptno);
+                    }
+                });
+            }
+        });
+    }
+
+    const deptForm = $('deptForm');
+    if (deptForm) {
+        deptForm.addEventListener('submit', handleDeptFormSubmit);
+    }
+
+    const refreshStatButton = $('refreshStatBtn');
+    if (refreshStatButton) {
+        refreshStatButton.addEventListener('click', function () {
+            loadStatistics();
+        });
+    }
+
     document.querySelectorAll('.nav-item').forEach(function (button) {
         button.addEventListener('click', function () {
             const view = button.dataset.view;
@@ -1083,17 +1462,21 @@ function bindAppEvents() {
 
     bindCloseButton('empModalClose', 'empModal');
     bindCloseButton('empCancelBtn', 'empModal');
+    bindCloseButton('deptModalClose', 'deptModal');
+    bindCloseButton('deptCancelBtn', 'deptModal');
     bindCloseButton('confirmClose', 'confirmModal');
     bindCloseButton('confirmCancelBtn', 'confirmModal');
 
-    const employeeModal = $('empModal');
-    if (employeeModal) {
-        employeeModal.addEventListener('click', function (event) {
-            if (event.target === employeeModal) {
-                closeModal(employeeModal);
-            }
-        });
-    }
+    ['empModal', 'deptModal'].forEach(function (modalId) {
+        const modal = $(modalId);
+        if (modal) {
+            modal.addEventListener('click', function (event) {
+                if (event.target === modal) {
+                    closeModal(modal);
+                }
+            });
+        }
+    });
 
     const confirmModal = $('confirmModal');
     if (confirmModal) {
@@ -1118,6 +1501,11 @@ function bindAppEvents() {
             closeConfirm();
             return;
         }
+        const deptModalElement = $('deptModal');
+        if (deptModalElement && !deptModalElement.hidden) {
+            closeModal(deptModalElement);
+            return;
+        }
         const employeeModalElement = $('empModal');
         if (employeeModalElement && !employeeModalElement.hidden) {
             closeModal(employeeModalElement);
@@ -1125,26 +1513,11 @@ function bindAppEvents() {
     });
 }
 
-function bindCloseButton(buttonId, modalId) {
-    const button = $(buttonId);
-    if (button) {
-        button.addEventListener('click', function () {
-            if (modalId === 'confirmModal') {
-                closeConfirm();
-            } else {
-                closeModal($(modalId));
-            }
-        });
-    }
-}
-
 async function handleLogout() {
     try {
-        if (getToken()) {
-            await apiFetch('/api/auth/logout', { method: 'POST' });
-        }
+        await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch (error) {
-        // 认证模块未合并或 token 已失效时直接清理本地登录态。
+        // 无论退出接口是否成功，都清理本地登录态并返回登录页。
     } finally {
         clearToken();
         window.location.replace('index.html');

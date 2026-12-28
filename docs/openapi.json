@@ -1,20 +1,14 @@
 {
-  "openapi": "3.0.3",
+  "openapi": "3.1.0",
   "info": {
     "title": "企业人事管理系统 API",
-    "version": "0.0.1",
-    "description": "当前 develop 分支只合并了 B（员工管理）模块，因此本文档只包含 /api/emp 下的 7 个接口。登录认证（A）、部门管理（C）、数据统计（D）与健康检查（A）接口尚未合并，合并后再补充。"
+    "description": "企业人事管理系统当前已实现全部 17 个接口：登录认证（A）、员工管理（B）、部门管理（C）、数据统计（D）、健康检查（A）。除登录和健康检查外，请求需要携带 Authorization: Bearer <token>。响应使用统一结构：code、flag、message、data、count。",
+    "version": "1.0.0"
   },
   "servers": [
     {
       "url": "http://localhost:8080",
       "description": "本地开发环境"
-    }
-  ],
-  "tags": [
-    {
-      "name": "员工管理",
-      "description": "B 模块：/api/emp"
     }
   ],
   "security": [
@@ -23,15 +17,60 @@
     }
   ],
   "paths": {
+    "/api/emp/update": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "operationId": "update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "修改员工",
+        "description": "empno 必填且必须存在；只按 empno 定位，不修改主键。mgr、sal、comm 传空会按空值更新。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/emp/page": {
       "post": {
         "tags": [
           "员工管理"
         ],
-        "summary": "分页和多条件查询",
-        "description": "请求体可以为空或为 {}。姓名、岗位使用 LIKE 模糊匹配，部门和薪资区间为精确条件；查询结果通过 LEFT JOIN 带出部门名称和上级姓名。",
+        "operationId": "page",
         "requestBody": {
-          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -42,7 +81,7 @@
         },
         "responses": {
           "200": {
-            "description": "分页结果；count 等于总记录数",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -52,122 +91,7 @@
             }
           },
           "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
-          }
-        }
-      }
-    },
-    "/api/emp/options": {
-      "get": {
-        "tags": [
-          "员工管理"
-        ],
-        "summary": "员工下拉选项",
-        "responses": {
-          "200": {
-            "description": "按工号升序的员工选项",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultEmpList"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
-          }
-        }
-      }
-    },
-    "/api/emp/{empno}": {
-      "get": {
-        "tags": [
-          "员工管理"
-        ],
-        "summary": "员工详情",
-        "parameters": [
-          {
-            "name": "empno",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            },
-            "description": "工号"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "员工详情；不存在时返回业务错误",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultEmp"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
-          }
-        }
-      }
-    },
-    "/api/emp/add": {
-      "post": {
-        "tags": [
-          "员工管理"
-        ],
-        "summary": "新增员工",
-        "description": "empno 为空时自动生成；校验部门存在、上级存在且不能是本人、工号唯一。",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmpSaveRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "新增成功，data 为新增后的员工详情",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultEmp"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
-          }
-        }
-      }
-    },
-    "/api/emp/update": {
-      "post": {
-        "tags": [
-          "员工管理"
-        ],
-        "summary": "修改员工",
-        "description": "empno 必填且必须存在；不修改主键；mgr、sal、comm 传空时按空值更新，页面应提交完整表单。",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmpSaveRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "修改成功",
+            "description": "未登录或 token 已失效",
             "content": {
               "application/json": {
                 "schema": {
@@ -175,11 +99,15 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
           }
-        }
+        },
+        "summary": "分页和多条件查询",
+        "description": "支持姓名、岗位、部门、薪资区间筛选；姓名和岗位为模糊查询。分页结果返回 list、total、pageNum、pageSize，顶层 count 为总记录数。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/emp/delete/{empno}": {
@@ -187,22 +115,21 @@
         "tags": [
           "员工管理"
         ],
-        "summary": "删除员工",
+        "operationId": "delete",
         "parameters": [
           {
             "name": "empno",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer"
-            },
-            "description": "工号"
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
-        "description": "员工不存在或仍有直接下属时拒绝删除。",
         "responses": {
           "200": {
-            "description": "删除成功",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -212,9 +139,23 @@
             }
           },
           "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
           }
-        }
+        },
+        "summary": "删除员工",
+        "description": "员工不存在或有直接下属时拒绝删除。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/emp/batchDelete": {
@@ -222,21 +163,20 @@
         "tags": [
           "员工管理"
         ],
-        "summary": "批量删除员工",
-        "description": "任意一条不存在或有直接下属时整批失败；Service 使用事务保证原子性。",
+        "operationId": "batchDelete",
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BatchDeleteRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "批量删除成功",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -246,78 +186,605 @@
             }
           },
           "401": {
-            "description": "未登录（A 的鉴权拦截器合并后生效）"
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
           }
-        }
+        },
+        "summary": "批量删除员工",
+        "description": "去重后最多 100 条；任意一条不存在或有直接下属时整批失败。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/emp/add": {
+      "post": {
+        "tags": [
+          "员工管理"
+        ],
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEmp"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "新增员工",
+        "description": "empno 可为空并自动生成；校验工号唯一、部门存在、上级存在且不能是本人。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dept/update": {
+      "post": {
+        "tags": [
+          "部门管理"
+        ],
+        "operationId": "update_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "修改部门",
+        "description": "按 deptno 定位，只修改名称和办公城市，不修改部门编号。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dept/delete/{deptno}": {
+      "post": {
+        "tags": [
+          "部门管理"
+        ],
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "deptno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "删除部门",
+        "description": "部门不存在或部门下还有员工时拒绝删除。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dept/add": {
+      "post": {
+        "tags": [
+          "部门管理"
+        ],
+        "operationId": "add_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultDept"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "新增部门",
+        "description": "部门编号必须为正整数且唯一；部门名称必填，办公城市可空。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "登录认证"
+        ],
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "退出登录",
+        "description": "撤销当前 token；退出后旧 token 再访问需要登录的接口返回 HTTP 401。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "登录认证"
+        ],
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultLoginResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "登录",
+        "description": "使用用户名和密码登录。成功返回 data.token 与 data.user；账号不存在或密码错误统一返回“用户名或密码错误”，账号禁用返回“账号已被禁用”。",
+        "security": []
+      }
+    },
+    "/api/stat/overview": {
+      "get": {
+        "tags": [
+          "数据统计"
+        ],
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultStatOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "人员/工资总览",
+        "description": "返回员工总数、部门总数、平均工资、最高工资、最低工资和工资总额；工资单位均为元。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/stat/dept": {
+      "get": {
+        "tags": [
+          "数据统计"
+        ],
+        "operationId": "deptStats",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListDeptStat"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "部门统计",
+        "description": "返回每个部门的人数和薪资统计，包含没有员工的部门；空部门的薪资字段为 null，页面显示“—”。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "公共"
+        ],
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultString"
+                }
+              }
+            }
+          }
+        },
+        "summary": "健康检查",
+        "description": "不需要登录，成功时 data 为字符串 UP。",
+        "security": []
+      }
+    },
+    "/api/emp/{empno}": {
+      "get": {
+        "tags": [
+          "员工管理"
+        ],
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "empno",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEmp"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "员工详情",
+        "description": "按工号查询员工详情；不存在时返回“员工不存在”。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/emp/options": {
+      "get": {
+        "tags": [
+          "员工管理"
+        ],
+        "operationId": "options",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListEmpOption"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "员工下拉选项",
+        "description": "返回员工工号、姓名、岗位、部门编号和部门名称，按工号升序。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/dept/list": {
+      "get": {
+        "tags": [
+          "部门管理"
+        ],
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListDept"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "部门列表",
+        "description": "返回部门编号、名称、办公城市和员工人数；没有员工的部门也会返回，empCount 为 0。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "登录认证"
+        ],
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultLoginUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或 token 已失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "summary": "当前用户",
+        "description": "返回当前 token 对应的用户信息，不包含密码。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     }
   },
   "components": {
-    "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "token",
-        "description": "当前分支尚未合并 A 的鉴权拦截器；合并后需在请求头携带 Authorization: Bearer <token>。"
-      }
-    },
     "schemas": {
-      "Emp": {
+      "EmpSaveRequest": {
         "type": "object",
         "properties": {
           "empno": {
             "type": "integer",
-            "example": 7369
+            "format": "int32"
           },
           "ename": {
             "type": "string",
-            "example": "张三"
+            "maxLength": 20,
+            "minLength": 0
           },
           "job": {
             "type": "string",
-            "example": "文员"
+            "maxLength": 20,
+            "minLength": 0
           },
           "mgr": {
             "type": "integer",
-            "nullable": true,
-            "example": 7566
+            "format": "int32"
           },
           "hiredate": {
             "type": "string",
-            "format": "date",
-            "example": "2026-01-15"
+            "format": "date"
           },
           "sal": {
             "type": "number",
-            "example": 8000.0
+            "minimum": 0
           },
           "comm": {
             "type": "number",
-            "nullable": true,
-            "example": 1000.0
+            "minimum": 0
           },
           "deptno": {
             "type": "integer",
-            "example": 10
+            "format": "int32"
+          }
+        },
+        "required": [
+          "deptno",
+          "ename",
+          "hiredate",
+          "job"
+        ]
+      },
+      "ResultVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
           },
-          "createTime": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-01-15 10:00:00"
+          "flag": {
+            "type": "boolean"
           },
-          "updateTime": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-01-15 10:00:00"
+          "message": {
+            "type": "string"
           },
-          "dname": {
-            "type": "string",
-            "example": "财务部"
-          },
-          "mgrName": {
-            "type": "string",
-            "nullable": true,
-            "example": "李强"
+          "data": {},
+          "count": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -326,112 +793,74 @@
         "properties": {
           "pageNum": {
             "type": "integer",
-            "default": 1,
-            "minimum": 1,
-            "description": "页码，小于 1 时按 1 处理"
+            "format": "int32"
           },
           "pageSize": {
             "type": "integer",
-            "default": 8,
-            "minimum": 1,
-            "maximum": 100,
-            "description": "每页条数，最大 100"
+            "format": "int32"
           },
           "ename": {
-            "type": "string",
-            "maxLength": 20,
-            "description": "姓名模糊查询"
+            "type": "string"
           },
           "job": {
-            "type": "string",
-            "maxLength": 20,
-            "description": "岗位模糊查询"
+            "type": "string"
           },
           "deptno": {
             "type": "integer",
-            "description": "部门编号精确查询"
+            "format": "int32"
           },
           "minSal": {
-            "type": "number",
-            "description": "最低工资（含），单位元"
+            "type": "number"
           },
           "maxSal": {
-            "type": "number",
-            "description": "最高工资（含），单位元"
+            "type": "number"
           }
         }
       },
-      "EmpSaveRequest": {
+      "Emp": {
         "type": "object",
-        "required": [
-          "ename",
-          "job",
-          "hiredate",
-          "deptno"
-        ],
         "properties": {
           "empno": {
             "type": "integer",
-            "description": "新增时可空，自动取当前最大工号 + 1；修改时必填且不允许换主键"
+            "format": "int32"
           },
           "ename": {
-            "type": "string",
-            "maxLength": 20,
-            "description": "姓名，必填"
+            "type": "string"
           },
           "job": {
-            "type": "string",
-            "maxLength": 20,
-            "description": "岗位，必填"
+            "type": "string"
           },
           "mgr": {
             "type": "integer",
-            "nullable": true,
-            "description": "上级工号，可空；填写时必须存在且不能是本人"
+            "format": "int32"
           },
           "hiredate": {
             "type": "string",
-            "format": "date",
-            "description": "入职日期，必填"
+            "format": "date"
           },
           "sal": {
-            "type": "number",
-            "minimum": 0,
-            "description": "工资，单位元；最多 5 位整数、2 位小数"
+            "type": "number"
           },
           "comm": {
-            "type": "number",
-            "minimum": 0,
-            "description": "奖金，单位元；最多 5 位整数、2 位小数"
+            "type": "number"
           },
           "deptno": {
             "type": "integer",
-            "description": "部门编号，必填且必须存在"
-          }
-        }
-      },
-      "EmpOption": {
-        "type": "object",
-        "properties": {
-          "empno": {
-            "type": "integer",
-            "example": 7369
+            "format": "int32"
           },
-          "ename": {
+          "createTime": {
             "type": "string",
-            "example": "张三"
+            "format": "date-time"
           },
-          "job": {
+          "updateTime": {
             "type": "string",
-            "example": "文员"
-          },
-          "deptno": {
-            "type": "integer",
-            "example": 10
+            "format": "date-time"
           },
           "dname": {
-            "type": "string",
-            "example": "财务部"
+            "type": "string"
+          },
+          "mgrName": {
+            "type": "string"
           }
         }
       },
@@ -446,32 +875,49 @@
           },
           "total": {
             "type": "integer",
-            "example": 14
+            "format": "int64"
           },
           "pageNum": {
             "type": "integer",
-            "example": 1
+            "format": "int32"
           },
           "pageSize": {
             "type": "integer",
-            "example": 8
+            "format": "int32"
+          }
+        }
+      },
+      "ResultPageResultEmp": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultEmp"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
       "BatchDeleteRequest": {
         "type": "object",
-        "required": [
-          "empnos"
-        ],
         "properties": {
           "empnos": {
             "type": "array",
             "items": {
-              "type": "integer"
-            },
-            "minItems": 1,
-            "maxItems": 100,
-            "description": "待删除工号列表；去重后最多 100 条"
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -480,94 +926,404 @@
         "properties": {
           "code": {
             "type": "integer",
-            "example": 0
+            "format": "int32"
           },
           "flag": {
-            "type": "boolean",
-            "example": true
+            "type": "boolean"
           },
           "message": {
-            "type": "string",
-            "example": "操作成功"
+            "type": "string"
           },
           "data": {
             "$ref": "#/components/schemas/Emp"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DeptSaveRequest": {
+        "type": "object",
+        "properties": {
+          "deptno": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dname": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "loc": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
           }
         },
-        "title": "ResultEmp"
+        "required": [
+          "deptno",
+          "dname"
+        ]
       },
-      "ResultEmpList": {
+      "Dept": {
+        "type": "object",
+        "properties": {
+          "deptno": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dname": {
+            "type": "string"
+          },
+          "loc": {
+            "type": "string"
+          },
+          "empCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultDept": {
         "type": "object",
         "properties": {
           "code": {
             "type": "integer",
-            "example": 0
+            "format": "int32"
           },
           "flag": {
-            "type": "boolean",
-            "example": true
+            "type": "boolean"
           },
           "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Dept"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": {
             "type": "string",
-            "example": "操作成功"
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/LoginUser"
+          }
+        }
+      },
+      "LoginUser": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "username": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultLoginResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LoginResponse"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultStatOverview": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StatOverview"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StatOverview": {
+        "type": "object",
+        "properties": {
+          "totalEmp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalDept": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avgSal": {
+            "type": "number"
+          },
+          "maxSal": {
+            "type": "number"
+          },
+          "minSal": {
+            "type": "number"
+          },
+          "totalSalary": {
+            "type": "number"
+          }
+        }
+      },
+      "DeptStat": {
+        "type": "object",
+        "properties": {
+          "deptno": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dname": {
+            "type": "string"
+          },
+          "loc": {
+            "type": "string"
+          },
+          "empCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avgSal": {
+            "type": "number"
+          },
+          "maxSal": {
+            "type": "number"
+          },
+          "minSal": {
+            "type": "number"
+          },
+          "totalSal": {
+            "type": "number"
+          }
+        }
+      },
+      "ResultListDeptStat": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeptStat"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultString": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EmpOption": {
+        "type": "object",
+        "properties": {
+          "empno": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ename": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "deptno": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dname": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultListEmpOption": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
           },
           "data": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EmpOption"
             }
-          }
-        },
-        "title": "ResultEmpList"
-      },
-      "ResultPageResultEmp": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "example": 0
-          },
-          "flag": {
-            "type": "boolean",
-            "example": true
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PageResultEmp"
           },
           "count": {
             "type": "integer",
-            "nullable": true,
-            "example": 14
+            "format": "int64"
           }
-        },
-        "title": "ResultPageResultEmp"
+        }
       },
-      "ResultVoid": {
+      "ResultListDept": {
         "type": "object",
         "properties": {
           "code": {
             "type": "integer",
-            "example": 0
+            "format": "int32"
           },
           "flag": {
-            "type": "boolean",
-            "example": true
+            "type": "boolean"
           },
           "message": {
-            "type": "string",
-            "example": "操作成功"
+            "type": "string"
           },
           "data": {
-            "type": "object",
-            "nullable": true
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dept"
+            }
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
           }
-        },
-        "title": "ResultVoid"
+        }
+      },
+      "ResultLoginUser": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LoginUser"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "description": "在请求头中填写 Authorization: Bearer <token>",
+        "scheme": "bearer",
+        "bearerFormat": "UUID"
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "登录认证",
+      "description": "A 模块：/api/auth/*"
+    },
+    {
+      "name": "员工管理",
+      "description": "B 模块：/api/emp/*"
+    },
+    {
+      "name": "部门管理",
+      "description": "C 模块：/api/dept/*"
+    },
+    {
+      "name": "数据统计",
+      "description": "D 模块：/api/stat/*"
+    },
+    {
+      "name": "公共",
+      "description": "健康检查等公共接口"
+    }
+  ]
 }
