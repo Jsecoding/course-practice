@@ -56,7 +56,7 @@ docker compose logs -f mysql
 | 端口 | `3306` | 可用 `MYSQL_PORT` 覆盖 |
 | 初始化目录 | `./sql` | 挂载到 `/docker-entrypoint-initdb.d`，首次创建数据卷时执行 `empdb.sql` |
 
-> `sql/empdb.sql` 会 `DROP TABLE` 后重建表。仅用于课程演示库；如果数据库里已有需要保留的数据，请先备份，或按 `docs/数据库设计.md` 做增量迁移。
+> `sql/empdb.sql` 会 `DROP TABLE` 后重建表。仅用于课程演示库；如果数据库里已有需要保留的数据，请先备份，或按 `docs/项目总说明.md` 的数据库章节做增量迁移。
 
 > 如果已经启动过容器，修改 `sql/empdb.sql` 后不会自动重跑。需要重建数据卷：
 >

@@ -77,30 +77,13 @@ emp-management/
 │  ├─ PULL_REQUEST_TEMPLATE.md
 │  └─ workflows/ci.yml
 ├─ docs/
+│  ├─ 项目总说明.md
 │  ├─ API.md
 │  ├─ DEPLOY.md
 │  ├─ openapi.json
 │  ├─ 测试指南.md
 │  ├─ 模块分工.md
-│  ├─ GIT协作指南.md
-│  ├─ GIT零基础教程.md
-│  ├─ 数据库设计.md
-│  ├─ 接口说明/A-登录认证与公共基础.md
-│  ├─ 接口说明/B-员工管理.md
-│  ├─ 接口说明/C-部门管理.md
-│  ├─ 接口说明/D-数据统计.md
-│  ├─ 测试用例/A-登录认证与公共基础.md
-│  ├─ 测试用例/B-员工管理.md
-│  ├─ 测试用例/C-部门管理.md
-│  ├─ 测试用例/D-数据统计.md
-│  ├─ 测试用例/F-数据库.sql
-│  └─ 个人功能文档/
-│     ├─ A-登录认证与公共基础.md
-│     ├─ B-员工管理.md
-│     ├─ C-部门管理.md
-│     ├─ D-数据统计.md
-│     ├─ E-前端测试配置部署.md
-│     └─ F-数据库.md
+│  └─ 测试用例/F-数据库.sql
 ├─ scripts/
 │  ├─ start.sh
 │  ├─ stop.sh
@@ -283,14 +266,13 @@ PR #9 的 GitHub Actions 运行结果已通过（67 个单元测试），可在 
 
 ## 8. 文档索引
 
+- [docs/项目总说明.md](docs/项目总说明.md)：数据库、接口、测试与部署关键信息汇总；
 - [docs/API.md](docs/API.md)：17 个接口的统一说明与前端对接约定；
 - [docs/DEPLOY.md](docs/DEPLOY.md)：MySQL、构建、Linux 部署、systemd 和故障排查；
 - [docs/openapi.json](docs/openapi.json)：全部 17 个接口的 OpenAPI 描述；
 - [docs/测试指南.md](docs/测试指南.md)：单元测试、接口测试、浏览器回归和实际验证记录；
 - [docs/模块分工.md](docs/模块分工.md)：六人分工、代码边界和合并顺序；
-- [docs/GIT协作指南.md](docs/GIT协作指南.md)、[docs/GIT零基础教程.md](docs/GIT零基础教程.md)：Git 协作说明；
-- [docs/个人功能文档/E-前端测试配置部署.md](docs/个人功能文档/E-前端测试配置部署.md)：E 模块个人功能文档；
-- 各成员的个人功能文档、接口说明和测试用例位于 `docs/` 下对应目录。
+- [docs/测试用例/F-数据库.sql](docs/测试用例/F-数据库.sql)：数据库初始化后的只读自检脚本。
 
 ## 9. 协作约定
 
