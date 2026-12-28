@@ -895,6 +895,213 @@ body[data-page="login"] {
     font-size: 12px;
 }
 
+/* ---------- 部门管理 ---------- */
+
+.dept-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.dept-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-small);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dept-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+
+.dept-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.dept-no {
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: var(--primary);
+    background: var(--primary-soft);
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.dept-count {
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.dept-card h3 {
+    margin: 6px 0 0;
+    font-size: 18px;
+}
+
+.dept-loc {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 12.5px;
+}
+
+.dept-card-actions {
+    display: flex;
+    gap: 16px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #eef2f7;
+}
+
+.placeholder-card.compact {
+    grid-column: 1 / -1;
+    max-width: none;
+    margin: 0;
+    padding: 30px 20px;
+}
+
+/* ---------- 数据统计 ---------- */
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.stat-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 96px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-small);
+}
+
+.stat-card-loading {
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: center;
+}
+
+.stat-label {
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.stat-value {
+    margin-top: 8px;
+    color: #0f172a;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.stat-unit {
+    margin-left: 4px;
+    color: var(--text-soft);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.stat-layout {
+    display: grid;
+    gap: 18px;
+}
+
+.panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-small);
+    overflow: hidden;
+}
+
+.panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--border);
+}
+
+.panel-head h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.panel-head .muted {
+    font-size: 12px;
+}
+
+.distribution-list {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+}
+
+.distribution-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) 1fr 64px;
+    align-items: center;
+    gap: 12px;
+}
+
+.distribution-label {
+    display: grid;
+    gap: 1px;
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.distribution-label small {
+    color: var(--text-soft);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.distribution-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #eef2f7;
+    overflow: hidden;
+}
+
+.distribution-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #60a5fa, #2563eb);
+}
+
+.distribution-count {
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-table {
+    min-width: 880px;
+}
+
 /* ---------- 弹窗 ---------- */
 
 .modal-overlay {
@@ -1022,6 +1229,10 @@ body[data-page="login"] {
         grid-column: 1 / -1;
         justify-content: flex-end;
     }
+
+    .stat-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 960px) {
@@ -1123,6 +1334,19 @@ body[data-page="login"] {
     .login-card {
         padding: 28px 22px;
     }
+
+    .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .distribution-row {
+        grid-template-columns: 1fr 60px;
+    }
+
+    .distribution-track {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
 }
 
 @media (max-width: 480px) {
@@ -1140,6 +1364,10 @@ body[data-page="login"] {
 
     .login-brand {
         padding-bottom: 28px;
+    }
+
+    .stat-grid {
+        grid-template-columns: 1fr;
     }
 }
 

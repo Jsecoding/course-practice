@@ -26,10 +26,10 @@ if command -v curl >/dev/null 2>&1; then
         if curl -fsS --max-time 3 "$HEALTH_URL" >/dev/null 2>&1; then
             echo "健康检查通过：$HEALTH_URL"
         else
-            echo "健康检查暂未通过：$HEALTH_URL（若 A 的 /api/health 尚未合并，这是预期现象）。"
+            echo "健康检查暂未通过：$HEALTH_URL（请检查服务是否启动完成、数据库是否可连接）。"
         fi
     elif grep -Eq '"code"[[:space:]]*:[[:space:]]*(1|500)' <<<"$HEALTH_BODY"; then
-        echo "健康检查未通过：$HEALTH_URL（A 的 /api/health 尚未合并或服务仍在初始化）。"
+        echo "健康检查未通过：$HEALTH_URL（服务仍在初始化，或日志中存在异常）。"
     elif grep -Eq '"code"[[:space:]]*:[[:space:]]*0' <<<"$HEALTH_BODY" \
         || grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"' <<<"$HEALTH_BODY"; then
         echo "健康检查通过：$HEALTH_URL"

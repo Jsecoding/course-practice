@@ -17,8 +17,8 @@ services:
       - --default-time-zone=+08:00
     volumes:
       - mysql-data:/var/lib/mysql
-      # F 的 sql/empdb.sql 合并后，容器首次启动会自动执行该目录下的初始化脚本。
-      # 当前 develop 分支尚未包含 sql/empdb.sql，因此本分支下 MySQL 可以启动，但暂时没有业务表。
+      # 容器首次创建数据卷时会执行 ./sql/empdb.sql，初始化表、种子数据和演示账号。
+      # 已有数据卷不会自动重跑；需要重建时使用 docker compose down -v。
       - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
