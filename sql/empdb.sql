@@ -1,6 +1,6 @@
 -- 企业人事管理系统 · F 模块 | MySQL 8.4
 -- 仅供隔离的课程演示库使用。重跑会删除并重建以下三张表，DDL 不可整体回滚。
--- 执行前核对实例、备份旧数据。已有业务库请按 docs/数据库设计.md 做增量迁移。
+-- 执行前核对实例、备份旧数据。已有业务库请按 docs/项目总说明.md 做增量迁移。
 SET NAMES utf8mb4;
 CREATE DATABASE IF NOT EXISTS empdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE empdb;
