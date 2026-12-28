@@ -2,16 +2,16 @@
 
 > 维护人：B　评审人：C。  
 > 本文件只说明员工管理模块的接口；E 的统一接口文档 `docs/API.md` 合并时，可将本文作为 B 模块来源。  
-> 当前状态：代码已通过编译；数据库尚未接入，实际接口验收结果需在 F/E 提供数据库后补齐，未执行的内容不写成已通过。
+> 当前状态（2026-12-28）：B 的员工模块代码已随 PR #1 合并到 `develop`，`feature/employee` 已同步到 `develop`（`27b597a`）；A/C 的正式实现已替换 B 早期的临时桩；全量单元测试 59 个通过（其中 `EmpServiceTest` 32 个）。F 的 `sql/empdb.sql` 尚未提供，**数据库接口验收尚未执行**，相关结果不写成已通过。
 
 ## 1. 公共约定
 
 - 基础路径：`/api/emp`
-- 鉴权：除登录、健康检查外，请求头需要 `Authorization: Bearer <token>`，由 A 的拦截器统一处理；B 不重复实现。
-- 统一响应由 A 负责：`code`、`flag`、`message`、`data`、`count`。
-  - `code=0` 成功，`code=1` 业务失败，`code=500` 系统异常。
+- 鉴权：A 的 `AuthInterceptor` 对 `/api/**` 生效（`/api/auth/login`、`/api/health` 除外），请求头需要 `Authorization: Bearer <token>`；缺少 token 或 token 无效时返回 HTTP 401，响应体为 `{"code":401,"flag":false,"message":"未登录或登录已过期","data":null,"count":null}`。B 不重复实现鉴权。
+- 统一响应由 A 负责：`common/Result.java`，字段为 `code`、`flag`、`message`、`data`、`count`。
+  - `code=0` 成功且 `flag=true`，`code=1` 业务失败且 `flag=false`，`code=401` 未登录，`code=500` 系统异常。
   - 分页时 `count` 等于总记录数。
-  - 当前 B 分支使用临时桩 `common/Result.java`、`exception/GlobalExceptionHandler.java`，合并前由 A 替换。
+  - 业务失败（`BusinessException`）由 A 的 `GlobalExceptionHandler` 返回 HTTP 200 + `code=1`；`@Valid` 参数校验失败返回 HTTP 200 + `code=1`，`message` 为第一条字段校验提示（例如“姓名不能为空”）；请求体 JSON 格式错误返回 HTTP 200 + `code=1` + “请求体格式错误，请检查 JSON 格式”；数据库完整性异常返回 HTTP 200 + `code=1` + “数据冲突，请检查数据是否重复或仍被引用”；其他未处理异常返回 HTTP 500 + `code=500` + “系统内部错误”。
 - 请求与响应均为 JSON；日期使用 `yyyy-MM-dd`，时间使用 `yyyy-MM-dd HH:mm:ss`，金额单位为“元”。
 
 ## 2. 员工字段
@@ -197,7 +197,8 @@
 ## 11. 当前实现说明
 
 - 接口实现文件：`src/main/java/com/example/demo/controller/EmpController.java`、`service/EmpService.java`、`mapper/EmpMapper.java`、`mapper/EmpMapper.xml`。
-- 依赖 A 的 `Result`、异常处理、鉴权拦截器；依赖 C 的 `DeptMapper.selectByDeptno`；依赖 F 的 `emp`/`dept` 表及初始数据。
-- 当前仓库骨架为空，B 分支临时创建了最小启动骨架和 A/C 相关桩文件（均标注 `TODO`），合并前需由对应负责人替换；详见个人功能文档第二节。
-- 在临时桩下，业务失败由 `GlobalExceptionHandler` 以 HTTP 200 + `code=1` 返回；A 的正式异常处理可能采用不同的 HTTP 状态，合并后以 A 的实现为准。
-- 分页响应结构（`PageResult` 的字段）、下拉选项字段、`sal`/`comm` 是否必填属于文档未完全明确的部分，已经按上述约定实现；与 A/E 的实际约定不同时，以团队最终代码为准，并同步修改本文件和测试用例。
+- 依赖 A 的 `Result`、`BusinessException`、`GlobalExceptionHandler`、`AuthInterceptor`（均已合并为正式实现）；依赖 C 的 `DeptMapper.selectByDeptno`（正式实现，签名 `Dept selectByDeptno(@Param("deptno") Integer deptno)`）；依赖 F 的 `emp`/`dept` 表及初始数据（尚未提供）。
+- B 分支早期为保证独立编译而临时创建的 `Result`、异常处理、`Dept`/`DeptMapper`、最小启动骨架与配置，已分别由 A/C/E 的正式实现替换；当前 B 模块不再包含这些临时桩，详见个人功能文档第二节。
+- 异常响应行为以 A 的 `GlobalExceptionHandler` 为准：业务失败与参数校验失败均为 HTTP 200 + `code=1`，未登录为 HTTP 401，未处理系统异常为 HTTP 500 + `code=500`（见第 1 节）。
+- 分页响应结构（`PageResult` 的字段 `list`、`total`、`pageNum`、`pageSize`）、下拉选项字段（`empno`、`ename`、`job`、`deptno`、`dname`）、`sal`/`comm` 不强制必填，已按上述约定实现，并由 E 的前端适配；如后续团队约定调整，以最终代码为准并同步修改本文件和测试用例。
+- 数据库联调尚未执行：F 的 `sql/empdb.sql` 未合并，仓库中暂无 `sql/` 目录；本文件中的种子数据结论来自项目总文档的验收口径，不是本地实测结果。
