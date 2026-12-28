@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo.mapper.StatMapper">
+
+    <resultMap id="StatOverviewResultMap" type="com.example.demo.dto.StatOverview">
+        <result property="totalEmp" column="total_emp"/>
+        <result property="totalDept" column="total_dept"/>
+        <result property="avgSal" column="avg_sal"/>
+        <result property="maxSal" column="max_sal"/>
+        <result property="minSal" column="min_sal"/>
+        <result property="totalSalary" column="total_salary"/>
+    </resultMap>
+
+    <resultMap id="DeptStatResultMap" type="com.example.demo.dto.DeptStat">
+        <id property="deptno" column="deptno"/>
+        <result property="dname" column="dname"/>
+        <result property="loc" column="loc"/>
+        <result property="empCount" column="emp_count"/>
+        <result property="avgSal" column="avg_sal"/>
+        <result property="maxSal" column="max_sal"/>
+        <result property="minSal" column="min_sal"/>
+        <result property="totalSal" column="total_sal"/>
+    </resultMap>
+
+    <!-- 员工数和工资指标来自 emp；部门总数单独从 dept 统计，空部门也计入。 -->
+    <select id="selectOverview" resultMap="StatOverviewResultMap">
+        SELECT COUNT(*) AS total_emp,
+               (SELECT COUNT(*) FROM dept) AS total_dept,
+               ROUND(AVG(sal), 2) AS avg_sal,
+               MAX(sal) AS max_sal,
+               MIN(sal) AS min_sal,
+               ROUND(SUM(sal), 2) AS total_salary
+        FROM emp
+    </select>
+
+    <!-- LEFT JOIN 保留 0 人部门；COUNT(e.empno) 只数真实员工，空部门的薪资聚合保持 NULL。 -->
+    <select id="selectDeptStats" resultMap="DeptStatResultMap">
+        SELECT d.deptno, d.dname, d.loc,
+               COUNT(e.empno) AS emp_count,
+               ROUND(AVG(e.sal), 2) AS avg_sal,
+               MAX(e.sal) AS max_sal,
+               MIN(e.sal) AS min_sal,
+               ROUND(SUM(e.sal), 2) AS total_sal
+        FROM dept d
+        LEFT JOIN emp e ON d.deptno = e.deptno
+        GROUP BY d.deptno, d.dname, d.loc
+        ORDER BY d.deptno
+    </select>
+
+</mapper>
