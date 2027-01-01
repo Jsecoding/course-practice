@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 企业人事管理系统</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="login">
+<main class="login-page">
+    <section class="login-brand">
+        <div class="brand-mark brand-mark-large" aria-hidden="true">HR</div>
+        <p class="eyebrow eyebrow-light">EMPLOYEE MANAGEMENT SYSTEM</p>
+        <h1>企业人事管理系统</h1>
+        <p class="brand-desc">
+            面向课堂实训项目的企业人事管理后台，围绕员工、部门和统计数据提供统一的中文操作界面。
+        </p>
+        <ul class="brand-features">
+            <li>
+                <span class="feature-dot"></span>
+                <div>
+                    <strong>员工与部门管理</strong>
+                    <span>员工筛选、分页、增删改查，部门卡片与人数统计</span>
+                </div>
+            </li>
+            <li>
+                <span class="feature-dot"></span>
+                <div>
+                    <strong>数据统计</strong>
+                    <span>人员总览、部门人员分布和部门薪资对比</span>
+                </div>
+            </li>
+            <li>
+                <span class="feature-dot"></span>
+                <div>
+                    <strong>安全登录</strong>
+                    <span>token 存储于 localStorage，请求自动携带 Authorization</span>
+                </div>
+            </li>
+        </ul>
+        <div class="brand-status">
+            <span class="status-dot"></span>
+            当前已接入：登录认证、员工管理、部门管理和数据统计全部模块。
+        </div>
+    </section>
+
+    <section class="login-panel">
+        <div class="login-card">
+            <p class="eyebrow">SIGN IN</p>
+            <h2>登录系统</h2>
+            <p class="muted">使用项目分配的账号登录企业人事管理系统。</p>
+
+            <form id="loginForm" novalidate>
+                <label class="field" for="username">
+                    <span>用户名</span>
+                    <input id="username" name="username" type="text" autocomplete="username"
+                           placeholder="请输入用户名" maxlength="50" required>
+                </label>
+                <label class="field" for="password">
+                    <span>密码</span>
+                    <input id="password" name="password" type="password" autocomplete="current-password"
+                           placeholder="请输入密码" maxlength="100" required>
+                </label>
+                <p id="loginError" class="form-error" role="alert" hidden></p>
+                <button id="loginSubmit" class="btn btn-primary btn-block" type="submit">登录</button>
+            </form>
+
+            <div class="login-tip">
+                <strong>演示账号</strong>
+                <span><code>admin</code> / <code>123456</code></span>
+            </div>
+
+            <p class="login-note">
+                登录成功后 token 会保存到浏览器 localStorage，后续请求自动携带
+                <code>Authorization: Bearer &lt;token&gt;</code>。
+            </p>
+        </div>
+    </section>
+</main>
+<script src="js/app.js"></script>
+</body>
+</html>

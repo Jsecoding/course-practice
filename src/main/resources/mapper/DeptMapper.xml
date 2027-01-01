@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo.mapper.DeptMapper">
+
+    <resultMap id="DeptResultMap" type="com.example.demo.entity.Dept">
+        <id property="deptno" column="deptno"/>
+        <result property="dname" column="dname"/>
+        <result property="loc" column="loc"/>
+        <result property="empCount" column="emp_count"/>
+    </resultMap>
+
+    <!-- LEFT JOIN 保留 0 人部门；COUNT(e.empno) 只统计实际存在的员工 -->
+    <select id="selectListWithCount" resultMap="DeptResultMap">
+        SELECT d.deptno,
+               d.dname,
+               d.loc,
+               COUNT(e.empno) AS emp_count
+        FROM dept d
+        LEFT JOIN emp e ON e.deptno = d.deptno
+        GROUP BY d.deptno, d.dname, d.loc
+        ORDER BY d.deptno
+    </select>
+
+    <select id="selectByDeptno" resultMap="DeptResultMap">
+        SELECT d.deptno,
+               d.dname,
+               d.loc
+        FROM dept d
+        WHERE d.deptno = #{deptno}
+    </select>
+
+    <select id="countEmpByDeptno" resultType="int">
+        SELECT COUNT(*)
+        FROM emp
+        WHERE deptno = #{deptno}
+    </select>
+
+    <insert id="insert" parameterType="com.example.demo.entity.Dept">
+        INSERT INTO dept (deptno, dname, loc)
+        VALUES (#{deptno}, #{dname}, #{loc,jdbcType=VARCHAR})
+    </insert>
+
+    <update id="update" parameterType="com.example.demo.entity.Dept">
+        UPDATE dept
+        SET dname = #{dname},
+            loc = #{loc,jdbcType=VARCHAR}
+        WHERE deptno = #{deptno}
+    </update>
+
+    <delete id="deleteByDeptno">
+        DELETE FROM dept
+        WHERE deptno = #{deptno}
+    </delete>
+
+</mapper>
